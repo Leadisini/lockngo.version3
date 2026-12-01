@@ -1,0 +1,1626 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<style>body{margin:0}img{max-width:100%}[hidden]{display:none!important}</style>
+<title>Lock n Go 3D</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Outfit:wght@400;500;600;700&display=swap">
+<style>
+/* Layout: one fixed 3D stage, scroll tracks drive it, tariff sheet slides over at the end */
+:root{--sun:#F7B638;--wine:#780115;--ink:#240a10;--cream:#fff6e6;--panel:rgba(30,7,13,.84);--line:rgba(255,246,230,.16);--blue:#3aa0ff;
+  --disp:'Outfit','Inter',system-ui,sans-serif;--body:'Manrope','Inter',system-ui,sans-serif;color-scheme:dark}
+*{box-sizing:border-box}
+html{background:#14050a}
+body{background:#14050a;color:var(--cream);font-family:var(--body);font-size:15px;line-height:1.5;overflow-x:hidden}
+h1,h2,h3,p,ul,ol,dl,dd{margin:0;padding:0}
+h1,h2,h3{font-family:var(--disp);text-wrap:balance;line-height:1.12;letter-spacing:-.01em}
+button,select,input{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none;padding:0}
+:focus-visible{outline:2px solid var(--blue);outline-offset:3px}
+#bg,#gl,#wires{position:fixed;left:0;top:0;width:100%;height:100%}
+#bg{z-index:0;background:radial-gradient(120% 90% at 50% 38%,var(--b1,#4a0815),var(--b2,#10040a) 75%)}
+#gl{z-index:1;touch-action:pan-y}
+#wires{z-index:2;pointer-events:none}
+.ov{position:fixed;inset:0;z-index:3;pointer-events:none}
+.ov button,.ov select,#detail{pointer-events:auto}
+#tracks{position:relative;z-index:0}
+
+#top{position:fixed;z-index:5;left:0;right:0;top:0;display:flex;align-items:center;justify-content:space-between;gap:12px;padding-block:calc(env(safe-area-inset-top,0px) + 12px) 10px;padding-left:max(20px,env(safe-area-inset-left,0px));padding-right:max(20px,env(safe-area-inset-right,0px));color:var(--cream);transition:color .3s}
+body[data-tone=light] #top{color:var(--ink)}
+body[data-solid] #top{background:#14050a;color:var(--cream)}
+.brand,.big{display:block;flex:none;border-radius:8px;line-height:0}
+/* header logo has no backing: cream letters on dark sections, original burgundy on light ones */
+.brand{padding:6px 0}.brand svg{width:112px;height:auto}.brand .ink{fill:var(--cream);transition:fill .3s}
+body[data-tone=light] .brand .ink{fill:#780115}
+body[data-solid] .brand .ink{fill:var(--cream)}
+.big{background:#fffaf0;padding:16px 20px}.big svg{width:min(300px,60vw);height:auto}
+nav{display:flex;gap:2px;flex-wrap:nowrap}
+nav button{padding:6px 11px;border-radius:99px;font-size:13px;font-weight:600;white-space:nowrap;opacity:.75}
+nav button:hover{opacity:1}
+nav button[aria-current=true]{opacity:1;background:var(--sun);color:var(--ink)}
+#top::before{content:"";position:absolute;inset:0 0 -22px;z-index:-1;background:linear-gradient(rgba(14,3,8,.88) 40%,transparent)}
+body[data-tone=light] #top::before{background:linear-gradient(rgba(255,248,234,.9) 40%,transparent)}
+body[data-solid] #top::before{display:none}
+#top{transition:color .3s,opacity .5s}
+#top.quiet:not(:focus-within){opacity:0;pointer-events:none}
+#top.quiet:not(:focus-within) button{pointer-events:none}
+#bar{position:absolute;left:0;right:0;top:env(safe-area-inset-top,0px);height:3px}
+#bar span{display:block;height:100%;background:var(--sun);transform-origin:left;transform:scaleX(0)}
+
+.btn{background:var(--sun);color:var(--ink)!important;font-weight:700;border-radius:10px;padding:11px 18px}
+.btn.ghost{background:transparent;color:var(--cream)!important;border:1px solid var(--line)}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:18px;color:var(--cream);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+.panel h2{font-size:clamp(19px,2.1vw,27px);margin-bottom:12px}
+.side{position:absolute;left:max(20px,env(safe-area-inset-left,0px));top:50%;transform:translateY(-50%);width:min(340px,30vw)}
+.read{display:grid;gap:0;margin-top:12px}
+.read div{display:flex;justify-content:space-between;gap:10px;padding:6px 0;border-top:1px solid var(--line)}
+.read dt{opacity:.68}.read dd{font-weight:700;font-variant-numeric:tabular-nums;text-align:right}
+dd.warm{color:#ffbd45}dd.cool{color:#78c3ff}
+
+/* hero */
+#opening,#stage{position:absolute;left:0;top:0;width:100%;height:100%;overflow:hidden}
+#n-door{position:absolute;border-radius:10px;touch-action:pan-y;-webkit-tap-highlight-color:transparent;cursor:pointer}
+#n-door:focus-visible{outline:2px solid var(--wine);outline-offset:2px}
+#logo-sub{position:absolute;left:20px;right:20px;top:60%;text-align:center;color:var(--wine);font-weight:600;letter-spacing:.03em;font-size:clamp(14px,1.7vw,22px)}
+#hero-end{position:absolute;left:max(24px,env(safe-area-inset-left,0px));right:24px;bottom:5vh;display:flex;align-items:flex-end;justify-content:space-between;gap:12px 36px;flex-wrap:wrap;opacity:0}
+#hero-end h1{font-size:clamp(28px,4.2vw,58px)}
+#hero-end p{max-width:42ch;flex:1;min-width:200px;opacity:.82}
+#scan-steps{list-style:none;display:grid;gap:4px}
+#scan-steps li{display:flex;gap:10px;align-items:center;padding:6px 8px;border-radius:9px;opacity:.5;font-weight:600}
+#scan-steps li::before{content:attr(data-n);display:grid;place-items:center;width:22px;height:22px;flex:none;border-radius:50%;border:1px solid currentColor;font-size:12px}
+#scan-steps li.done{opacity:.8}
+#scan-steps li.on{opacity:1;background:rgba(58,160,255,.2)}
+
+/* split screen */
+#ov-flow{color:var(--ink)}
+#ov-flow::after{content:"";position:absolute;left:0;right:0;bottom:0;height:45%;background:var(--wine);z-index:-1}
+.flow-head{position:absolute;left:20px;right:20px;top:calc(55% + 10px);color:var(--cream);display:flex;justify-content:space-between;align-items:center;gap:12px}
+.flow-head h2{font-size:clamp(15px,2vw,24px)}
+#flow-dots{display:flex;gap:6px}#flow-dots i{width:8px;height:8px;border-radius:9px;background:rgba(255,246,230,.3);transition:.3s}#flow-dots i.on{width:26px;background:var(--sun)}
+#flow-view{position:absolute;left:0;right:0;top:calc(55% + 40px);bottom:0;overflow:hidden;display:flex;align-items:center}
+#flow-track{display:flex;gap:20px;will-change:transform}
+.card{flex:none;width:min(460px,86vw);height:min(310px,calc(45vh - 56px));overflow-y:auto;background:var(--cream);color:var(--ink);border-radius:16px;padding:18px 20px;display:flex;flex-direction:column;gap:11px;opacity:.45;transition:opacity .3s;pointer-events:auto;overscroll-behavior:auto}
+.card.on{opacity:1}
+.card h3{display:flex;align-items:center;gap:10px;font-size:20px}
+.card h3 b{display:grid;place-items:center;width:30px;height:30px;border-radius:8px;background:var(--sun);font-size:16px}
+.card p{font-size:13.5px;color:#684a50}
+.field{border:1px solid #e4cfae;border-radius:10px;padding:7px 12px;background:#fff}
+.field small{display:block;font-size:11.5px;color:#806268}.field span{font-weight:700;font-size:18px;letter-spacing:.04em;font-variant-numeric:tabular-nums}
+.otp{display:grid;grid-template-columns:repeat(6,1fr);gap:7px}
+.otp i{display:grid;place-items:center;height:44px;border-radius:9px;border:1px solid #e4cfae;background:#fff;font-style:normal;font-weight:800;font-size:20px}
+.sizes{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.sizes button{display:flex;flex-direction:column;align-items:flex-start;text-align:left;gap:3px;border:2px solid #e4cfae;border-radius:12px;padding:10px 12px;background:#fff;color:var(--ink)}
+.sizes button[aria-pressed=true]{border-color:var(--wine);background:#ffedc4}
+.sizes strong{font-family:var(--disp);font-size:18px}.sizes span{font-size:12px;line-height:1.35}.sizes em{font-style:normal;font-weight:800;font-size:12.5px;color:var(--wine);margin-top:auto}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chips button{flex:1;white-space:nowrap;padding:9px 8px;border-radius:9px;border:1px solid #d9c09a;background:#fff;color:var(--ink);font-weight:700;font-size:13.5px}
+.chips button[aria-pressed=true]{background:var(--wine);border-color:var(--wine);color:#fff}
+.total{display:flex;justify-content:space-between;align-items:baseline;gap:10px;border-top:1px dashed #cfb48a;padding-top:8px}
+.total.col{flex-direction:column;gap:0;border:0;padding:0}
+.total strong{font-family:var(--disp);font-size:28px;color:var(--wine);font-variant-numeric:tabular-nums}
+.pay{display:flex;gap:16px;align-items:flex-start}.pay>div:last-child{display:grid;gap:8px;min-width:0}
+.qrbox{flex:none;text-align:center;background:#fff;border:1px solid #e4cfae;border-radius:12px;padding:8px}
+.qrbox canvas{display:block;width:clamp(86px,13vw,130px);height:auto;aspect-ratio:1}.qrbox small{font-size:11px;font-weight:700;color:var(--wine)}
+.card .state{font-weight:800;color:var(--wine)}.card .state.ok{color:#0b6b45}.card .agree{font-size:12.5px}
+
+/* anatomy */
+#ana-list{list-style:none;display:grid;grid-template-columns:1fr;gap:1px}
+#ana-list button{display:block;width:100%;text-align:left;padding:3px 9px;border-radius:7px;font-weight:600;font-size:13.5px;color:rgba(255,246,230,.68);transition:background .2s,color .2s}
+#ana-list button:hover{background:rgba(247,182,56,.2);color:var(--cream)}
+#ana-list button[aria-pressed=true]{background:var(--sun);color:var(--ink)}
+#ana-info{margin-top:10px;border-top:1px solid var(--line);padding-top:10px;min-height:96px}
+#ana-info strong{font-family:var(--disp);font-size:17px;color:var(--sun)}#ana-info p{font-size:13.5px}
+.legend{display:flex;gap:14px;font-size:12px;margin-top:8px}.legend span::before{content:"";display:inline-block;width:16px;border-top:2px solid;vertical-align:middle;margin-right:5px}
+.legend .d::before{border-color:#4aa8ff}.legend .p::before{border-color:#ff983d}.legend .o::before{border-top-style:dashed;border-color:#c9d6e8}
+#ov-anatomy .side{left:auto;right:max(20px,env(safe-area-inset-right,0px));width:min(310px,27vw)}
+.label{position:absolute;left:0;top:0;white-space:nowrap;font-size:12px;font-weight:700;padding:4px 9px;border-radius:7px;background:rgba(7,10,18,.84);border:1px solid rgba(130,180,240,.35);color:#eaf3ff}
+button.label:hover{border-color:var(--sun)}
+.label.on{background:var(--sun);border-color:var(--sun);color:var(--ink)}
+#wires path{fill:none}
+#wires .data{stroke:#4aa8ff;stroke-width:1.4;stroke-dasharray:7 6;animation:flow 1s linear infinite}
+#wires .power{stroke:#ff983d;stroke-width:1.6;stroke-dasharray:3 7;animation:flow 1.3s linear infinite}
+#wires .origin{stroke:#c9d6e8;stroke-width:1;stroke-dasharray:2 4;opacity:.6}
+#wires .lead{stroke:#eaf3ff;stroke-width:1}
+#wires circle{fill:var(--sun)}
+@keyframes flow{to{stroke-dashoffset:-26}}
+
+/* time lapse */
+#status{position:absolute;left:max(20px,env(safe-area-inset-left,0px));top:76px;width:min(290px,28vw)}
+#status ul{list-style:none;display:grid;gap:5px}
+#status li{--c:#2fd67f;display:flex;align-items:center;gap:10px;padding:7px 10px;border-radius:10px;border:1px solid var(--line);transition:.3s}
+#status li[data-s=reserved]{--c:#3aa0ff}#status li[data-s=occupied]{--c:#ff465a}#status li[data-s=completed]{--c:#fff}
+#status li i{width:11px;height:11px;border-radius:50%;background:var(--c);flex:none}
+#status li span{flex:1;font-weight:800;line-height:1.2}#status li small{display:block;font-weight:500;font-size:11.5px;opacity:.7}
+#status li b{font-family:var(--disp);font-size:22px;font-variant-numeric:tabular-nums}
+#status li.on{border-color:var(--c);box-shadow:0 0 0 1px var(--c),0 0 20px -4px var(--c);animation:pulse 1.4s ease-in-out infinite}
+@keyframes pulse{50%{box-shadow:0 0 0 1px var(--c),0 0 6px -4px var(--c)}}
+#quota{margin-top:9px;font-weight:700;font-size:13px;color:var(--sun)}.note{margin-top:5px;font-size:11.5px;opacity:.65}
+#scene{position:absolute;left:calc(max(20px,env(safe-area-inset-left,0px)) + min(290px,28vw) + 16px);right:max(20px,env(safe-area-inset-right,0px));bottom:20px;display:grid;grid-template-columns:auto 1fr auto;gap:10px 24px;align-items:center}
+.clock time{display:block;font-family:var(--disp);font-size:clamp(30px,4vw,52px);font-weight:600;line-height:1;font-variant-numeric:tabular-nums}
+.clock span{font-size:12px;color:var(--sun);font-weight:700;font-variant-numeric:tabular-nums}
+.what h3{font-size:clamp(17px,1.8vw,23px)}.what p{font-size:13.5px;opacity:.85;min-height:3em}
+.sensors{display:flex;gap:14px;align-items:center}.sensors .read{margin:0;min-width:200px;font-size:13px}.sensors .read div{padding:3px 0}
+#lockfig{width:96px;height:56px;flex:none}#lockfig .frame{fill:#6d6567}#lockfig .body{fill:#141015;stroke:#8c8488}#lockfig .bolt{fill:#d8d5d2;transition:transform .35s cubic-bezier(.3,1.4,.5,1)}#lockfig .led{fill:#ff2f43;transition:fill .25s}
+#lockfig.open .bolt{transform:translateX(-22px)}#lockfig.open .led{fill:#ffb12e}
+#ticks{grid-column:1/-1;display:flex;gap:4px}#ticks i{flex:1;height:4px;border-radius:4px;background:var(--line)}#ticks i.on{background:var(--sun)}
+
+/* picker */
+.pick-head select{pointer-events:auto}
+.pick-head{position:absolute;left:20px;right:20px;top:66px;text-align:center;display:grid;gap:5px;justify-items:center}
+.pick-head h2{font-size:clamp(21px,3vw,36px)}.pick-head p{opacity:.75;font-size:14px}
+.avail{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;font-size:13px}
+.avail>span,.avail select{border:1px solid var(--line);border-radius:99px;padding:5px 13px;background:var(--panel)}.avail b{color:var(--sun)}
+.avail select option{background:#2a0a12}
+#tip{position:absolute;left:0;top:0;background:var(--cream);color:var(--ink);border-radius:10px;padding:8px 12px;font-size:12.5px;line-height:1.4;white-space:nowrap}
+#tip strong{display:block;font-family:var(--disp);font-size:17px}
+#detail{position:absolute;right:max(20px,env(safe-area-inset-right,0px));bottom:24px;width:min(340px,34vw)}
+#detail h3{font-size:30px}
+.state{font-weight:800}.state.free{color:#44e394}.state.busy{color:#ff6b7b}
+#dt-note{font-size:13px;opacity:.8;margin:6px 0 12px}.row{display:flex;gap:8px;flex-wrap:wrap}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+
+/* tariff sheet */
+#tarif{position:relative;z-index:4;background:var(--cream);color:var(--ink);border-radius:26px 26px 0 0}
+.wrap{max-width:1000px;margin:0 auto;padding-block:84px 48px;padding-left:max(20px,env(safe-area-inset-left,0px));padding-right:max(20px,env(safe-area-inset-right,0px));display:grid;gap:34px}
+.wrap>*{min-width:0}
+#tarif h2{font-size:clamp(32px,5vw,56px);color:var(--wine)}#tarif h3{font-size:21px;margin-bottom:10px;color:var(--wine)}
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+th,td{padding:11px 10px;text-align:right;border-bottom:1px solid #e4cfae;white-space:nowrap}
+th:first-child,td:first-child{text-align:left;font-weight:800}
+thead th{background:var(--wine);color:var(--cream);font-size:13px}
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:34px}.cols>*{min-width:0}.cols p{margin-top:10px;font-size:13.5px;color:#684a50}
+#tarif ul{padding-left:18px;display:grid;gap:7px}
+.calc label{display:block;margin-bottom:8px}.calc input{width:100%;accent-color:var(--wine)}
+#late-fee{display:block;font-family:var(--disp);font-size:44px;font-weight:700;color:var(--wine);font-variant-numeric:tabular-nums}
+.end{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;background:var(--wine);color:var(--cream);padding:24px;border-radius:16px}
+.fine{font-size:12.5px;color:#806268}
+#nogl{position:fixed;z-index:6;left:20px;right:20px;top:80px;background:var(--cream);color:var(--ink);border-radius:12px;padding:16px}
+
+/* narrow or portrait screens */
+@media (max-width:820px),(max-aspect-ratio:9/10){
+  #top{padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+  nav button:not([data-go=pick]):not([data-go=tarif]){display:none}
+  .side,#ov-anatomy .side{left:12px;right:12px;width:auto;top:auto;bottom:12px;transform:none;padding:13px 14px}
+  .panel h2{font-size:18px;margin-bottom:7px}
+  #scan-steps li:not(.on){display:none}
+  #ov-scan .read,#ov-flow .x{margin-top:6px;font-size:13px}#ov-scan .read div{padding:3px 0}
+  #ana-list{display:grid;grid-template-columns:repeat(9,1fr);gap:4px}#ana-list button{height:34px;padding:0;text-align:center;font-size:0;background:rgba(255,246,230,.1)}#ana-list button::before{content:attr(data-n);font-size:13px}#ana-list button[aria-pressed=true]{background:var(--sun)}
+  #ana-info{border:0;padding-top:8px;margin:0;min-height:92px}
+  .flow-head{left:16px;right:16px;top:calc(51% + 8px)}.flow-head h2{font-size:14px;max-width:24ch}
+  #ov-flow::after{height:49%}#flow-view{top:calc(51% + 34px)}#flow-track{gap:12px}
+  .card{height:calc(49vh - 46px);max-height:340px;padding:13px 14px;gap:8px}.card h3{font-size:17px}
+  .sizes span:nth-of-type(2){font-size:11.5px}.total strong{font-size:24px}.pay{gap:10px}.card p{font-size:12.5px}
+  #status{left:10px;right:10px;width:auto;top:58px;padding:8px}
+  #status h2,#status li small,#status .note{display:none}
+  #status ul{grid-template-columns:repeat(4,1fr);gap:4px}#status li{flex-direction:column;gap:2px;padding:6px 2px;text-align:center}
+  #status li span{font-size:11px}#status li i{width:8px;height:8px}#status li b{font-size:18px;line-height:1}
+  #quota{margin-top:6px;text-align:center;font-size:12px}
+  #scene{left:10px;right:10px;bottom:10px;grid-template-columns:auto 1fr;gap:7px 14px;padding:12px}
+  .clock time{font-size:28px}.clock span{display:block;max-width:12ch;line-height:1.2;font-size:11px}
+  .what h3{font-size:15px}.what p{font-size:12px;min-height:4.5em}
+  .sensors{grid-column:1/-1}.sensors .read{flex:1;min-width:0;font-size:12px}.sensors .read div{padding:1px 0}#lockfig{width:72px;height:42px}
+  #hero-end{bottom:3vh}#hero-end .btn{width:100%}
+  .pick-head{top:58px}.pick-head p{font-size:12.5px}
+  #detail{left:10px;right:10px;bottom:10px;width:auto;padding:13px}#detail h3{font-size:22px}#detail .read{margin-top:4px;font-size:13px}#detail .read div{padding:3px 0}#dt-note{font-size:12px;margin:3px 0 8px}
+  .cols{grid-template-columns:1fr}
+}
+/* short landscape screens, e.g. a phone held sideways */
+@media (max-height:540px) and (min-aspect-ratio:1/1){
+  #ov-flow::after{height:62%}.flow-head{top:calc(38% + 6px)}.flow-head h2{font-size:14px}#flow-view{top:calc(38% + 30px)}
+  .card{height:calc(62vh - 40px);padding:10px 14px;gap:6px}.card h3{font-size:15px}.card h3 b{width:22px;height:22px;font-size:12px}.card p{font-size:11.5px}
+  .field{padding:3px 10px}.field span{font-size:15px}.otp i{height:34px;font-size:16px}.sizes span:nth-of-type(2){display:none}.qrbox canvas{width:84px}.total strong{font-size:22px}
+  .side,#ov-anatomy .side{max-height:calc(100% - 64px);overflow:hidden;padding:12px;top:calc(50% + 24px)}.panel h2{font-size:16px;margin-bottom:6px}
+  #scan-steps li:not(.on){display:none}
+  #ana-list{display:grid;grid-template-columns:repeat(5,1fr);gap:4px}#ana-list button{height:28px;padding:0;text-align:center;font-size:0;background:rgba(255,246,230,.1)}#ana-list button::before{content:attr(data-n);font-size:13px}#ana-list button[aria-pressed=true]{background:var(--sun)}#ana-info p{font-size:12px}
+  #status{top:56px;width:178px;padding:8px}#status h2,#status li small,#status .note{display:none}#status li{padding:3px 9px}#status li b{font-size:17px}#status ul{gap:3px}#quota{font-size:11px;margin-top:4px}
+  #scene{left:calc(max(20px,env(safe-area-inset-left,0px)) + 188px);bottom:10px;padding:9px 12px;gap:6px 14px;grid-template-columns:auto 1fr}
+  .clock time{font-size:24px}.clock span{display:block;max-width:14ch;font-size:10px;line-height:1.2}.what h3{font-size:14px}.what p{font-size:11.5px;min-height:0}.sensors{display:none}
+  .pick-head{top:50px;gap:3px}.pick-head h2{font-size:18px}.pick-head p{display:none}.avail>span,.avail select{padding:2px 10px;font-size:12px}
+  #detail{bottom:8px;padding:10px 12px}#detail h3{font-size:19px}#dt-note{display:none}#detail .read{margin:2px 0 8px;font-size:12px}#detail .read div{padding:1px 0}#detail .btn{padding:6px 12px}
+  #hero-end{bottom:2vh;gap:8px 18px}#hero-end h1{font-size:22px}#hero-end p{font-size:11.5px}
+}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div id="bg" aria-hidden="true"></div>
+<canvas id="gl" aria-label="Model 3D loker pintar Lock n Go"></canvas>
+<svg id="wires" aria-hidden="true"></svg>
+
+<header id="top">
+  <button class="brand" data-go="hero" aria-label="Lock n Go, kembali ke awal"></button>
+  <nav aria-label="Bagian halaman">
+    <button data-go="scan">Scan QR</button><button data-go="flow">Cara pakai</button><button data-go="anatomy">Anatomi</button><button data-go="time">Simulasi</button><button data-go="pick">Pilih loker</button><button data-go="tarif">Tarif</button>
+  </nav>
+  <div id="bar"><span></span></div>
+</header>
+
+<div class="ov" id="ov-hero">
+  <h2 class="sr">LOCK N GO</h2>
+  <div id="opening"></div>
+  <p id="logo-sub">Smart locker titip barang mandiri</p>
+  <div id="hero-end">
+    <h1>Barang aman,<br>akses dalam genggaman</h1>
+    <p>Pilih loker, lakukan pembayaran, dan akses barangmu secara mandiri menggunakan QR Code</p>
+    <button class="btn" data-go="scan">Lihat cara kerjanya</button>
+  </div>
+</div>
+
+<div class="ov" id="ov-scan" hidden>
+  <div class="panel side">
+    <h2>Scan QR, kunci terbuka</h2>
+    <ol id="scan-steps">
+      <li data-n="1">QR mendekati scanner</li><li data-n="2">QR terdeteksi</li><li data-n="3">Electronic lock melepas kunci</li><li data-n="4">Pintu Locker 07 membuka 90°</li><li data-n="5">Pintu menutup dan terkunci</li>
+    </ol>
+    <dl class="read">
+      <div><dt>Smart lock</dt><dd id="sc-lock">Terkunci</dd></div>
+      <div><dt>Door sensor</dt><dd id="sc-door">Tertutup (1)</dd></div>
+      <div><dt>Sudut pintu</dt><dd id="sc-angle">0°</dd></div>
+    </dl>
+  </div>
+</div>
+
+<div class="ov" id="ov-flow" hidden>
+  <div class="flow-head"><h2>Akses praktis, tanpa ribet</h2><div id="flow-dots"><i></i><i></i><i></i><i></i><i></i></div></div>
+  <div id="flow-view"><div id="flow-track">
+    <article class="card">
+      <h3><b>1</b>Login nomor HP dan OTP</h3>
+      <div class="field"><small>Nomor HP (contoh)</small><span>0812 •••• 7890</span></div>
+      <div class="otp" id="otp" aria-label="Kode OTP contoh"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+      <p id="otp-msg">Kode OTP dikirim ke nomor HP.</p>
+    </article>
+    <article class="card">
+      <h3><b>2</b>Pilih ukuran loker</h3>
+      <div class="sizes">
+        <button data-size="M" aria-pressed="true"><strong>Medium</strong><span>55 × 50 × 45 cm</span><span>Ransel sampai 50 cm, atau 2–3 paper bag</span><em>11 tersedia</em></button>
+        <button data-size="L" aria-pressed="false"><strong>Large</strong><span>55 × 50 × 90 cm</span><span>Koper 32 inci, stroller lipat, 4–6 shopping bag</span><em>4 tersedia</em></button>
+      </div>
+    </article>
+    <article class="card">
+      <h3><b>3</b>Tentukan durasi</h3>
+      <div class="chips" id="dur"><button data-dur="1">1 jam</button><button data-dur="3">3 jam</button><button data-dur="6">6 jam</button><button data-dur="12">12 jam</button><button data-dur="24">24 jam</button></div>
+      <div class="total"><span class="js-pick">Medium, 3 jam</span><strong class="js-price">Rp35.000</strong></div>
+      <p>Waktu sewa dihitung sejak pintu terkunci dengan barang di dalamnya.</p>
+    </article>
+    <article class="card">
+      <h3><b>4</b>Bayar lewat QRIS</h3>
+      <div class="pay"><div class="qrbox"><canvas id="qr-pay" width="150" height="150"></canvas><small>Simulasi</small></div>
+        <div><div class="total col"><span class="js-pick">Medium, 3 jam</span><strong class="js-price">Rp35.000</strong></div>
+        <p class="agree">✓ Daftar barang terlarang disetujui</p><p class="state" id="pay-state">Menunggu pembayaran</p></div></div>
+    </article>
+    <article class="card">
+      <h3><b>5</b>Terima QR akses</h3>
+      <div class="pay"><div class="qrbox"><canvas id="qr-key" width="150" height="150"></canvas><small>QR contoh</small></div>
+        <div><div class="field"><small>Kode akses cadangan</small><span>483 921</span></div>
+        <p>QR yang sama dipakai sampai kamu menekan Finish.</p><p class="state ok" id="assign">Nomor loker muncul saat scan</p></div></div>
+    </article>
+  </div></div>
+</div>
+
+<div class="ov" id="ov-anatomy" hidden>
+  <div class="panel side" id="ana-panel">
+    <h2>Anatomi di balik pintu</h2>
+    <ul id="ana-list"></ul>
+    <div id="ana-info"><strong></strong><p></p></div>
+    <p class="legend"><span class="d">Data</span><span class="p">Daya</span><span class="o">Posisi asli</span></p>
+  </div>
+  <div id="labels"></div>
+</div>
+
+<div class="ov" id="ov-time" hidden>
+  <div class="panel" id="status">
+    <h2>Status loker</h2>
+    <ul>
+      <li data-s="available"><i></i><span>Available<small>Loker tersedia</small></span><b>15</b></li>
+      <li data-s="reserved"><i></i><span>Reserved<small>Sudah dipesan</small></span><b>0</b></li>
+      <li data-s="occupied"><i></i><span>Occupied<small>Sedang dipakai</small></span><b>9</b></li>
+      <li data-s="completed"><i></i><span>Completed<small>Penitipan selesai</small></span><b>0</b></li>
+    </ul>
+    <p id="quota">Medium 11 tersedia, Large 4 tersedia</p>
+    <p class="note">Warna pada loker adalah penanda digital di website. Loker fisik tidak memakai lampu status.</p>
+  </div>
+  <div class="panel" id="scene">
+    <div class="clock"><time id="clock">09.00</time><span id="timer">Belum ada sewa</span></div>
+    <div class="what"><h3 id="sc-title">Kosong dan siap dipakai</h3><p id="sc-desc"></p></div>
+    <div class="sensors">
+      <svg id="lockfig" viewBox="0 0 96 56" aria-hidden="true"><rect class="frame" x="76" y="4" width="14" height="48" rx="3"/><rect class="body" x="6" y="10" width="52" height="36" rx="7"/><rect class="bolt" x="48" y="22" width="36" height="12" rx="3"/><circle class="led" cx="20" cy="28" r="5"/></svg>
+      <dl class="read"><div><dt>Smart lock</dt><dd id="tl-lock"></dd></div><div><dt>Door sensor</dt><dd id="tl-door"></dd></div><div><dt>Load cell</dt><dd id="tl-load"></dd></div></dl>
+    </div>
+    <div id="ticks"></div>
+  </div>
+</div>
+
+<div class="ov" id="ov-pick" hidden>
+  <div class="pick-head">
+    <h2>Jelajahi tiap kompartemen</h2>
+    <p>Arahkan kursor atau ketuk pintu. Bingkai hijau tersedia, merah terisi.</p>
+    <div class="avail"><span>Medium <b>11 tersedia</b></span><span>Large <b>4 tersedia</b></span>
+      <label><span class="sr">Nomor loker</span><select id="pick-sel"><option value="">Pilih nomor…</option></select></label></div>
+  </div>
+  <div id="tip" hidden></div>
+  <div class="panel" id="detail" hidden>
+    <h3 id="dt-name">Locker 07</h3>
+    <p id="dt-state" class="state"></p>
+    <dl class="read"><div><dt>Ukuran</dt><dd id="dt-size"></dd></div><div><dt>Smart lock</dt><dd id="dt-lock"></dd></div><div><dt>Sudut pintu</dt><dd id="dt-angle"></dd></div></dl>
+    <p id="dt-note"></p>
+    <div class="row"><button class="btn" id="dt-door">Tutup pintu</button><button class="btn ghost" id="dt-back">Semua loker</button></div>
+  </div>
+</div>
+
+<main id="tracks">
+  <section id="s-hero" style="height:430vh"></section>
+  <section id="s-scan" style="height:380vh"></section>
+  <section id="s-flow" style="height:600vh"></section>
+  <section id="s-anatomy" style="height:720vh"></section>
+  <section id="s-time" style="height:720vh"></section>
+  <section id="s-pick" style="height:230vh"></section>
+</main>
+
+<section id="tarif">
+  <div class="wrap">
+    <h2>Tarif sewa</h2>
+    <div class="scroll"><table><thead><tr><th>Ukuran</th><th>1 jam</th><th>3 jam</th><th>6 jam</th><th>12 jam</th><th>24 jam</th></tr></thead><tbody id="rates"></tbody></table></div>
+    <div class="cols">
+      <div>
+        <h3>Tambah durasi</h3>
+        <table><thead><tr><th>Tambahan</th><th>Medium</th><th>Large</th></tr></thead><tbody><tr><td>+1 jam</td><td>Rp7.500</td><td>Rp13.500</td></tr><tr><td>+3 jam</td><td>Rp20.500</td><td>Rp37.500</td></tr></tbody></table>
+        <p>Pengingat dikirim 30 dan 10 menit sebelum sewa habis lewat web app dan WhatsApp. Tombol Tambah sewa hanya muncul pada pengingat itu.</p>
+      </div>
+      <div class="calc">
+        <h3>Hitung biaya terlambat</h3>
+        <label for="late">Terlambat <b id="late-t">7 menit</b></label>
+        <input id="late" type="range" min="0" max="1440" step="1" value="7">
+        <output id="late-fee" for="late">Rp10.000</output>
+        <p>Rp5.000 untuk setiap 5 menit, tanpa toleransi, sampai batas 24 jam. Setelah itu petugas mengamankan barang selama 7 hari.</p>
+      </div>
+    </div>
+    <div class="cols">
+      <div>
+        <h3>Saat mengambil barang</h3>
+        <ul>
+          <li><b>Sisa 5 menit atau lebih:</b> pilih Finish, atau Pickup untuk mengambil sebagian.</li>
+          <li><b>Sisa kurang dari 5 menit:</b> hanya Finish.</li>
+          <li><b>Sudah lewat:</b> bayar kelebihan dulu, lalu pintu terbuka.</li>
+          <li><b>Barang tertinggal:</b> ada waktu koreksi 10 menit sejak pintu tertutup untuk mengambilnya gratis lewat petugas.</li>
+          <li>Gangguan dari sistem Lock n Go tidak ditagih. Selesai lebih awal tidak mengembalikan sisa waktu.</li>
+        </ul>
+      </div>
+      <div>
+        <h3>Booking dari jauh</h3>
+        <ul>
+          <li>Pesan paling cepat 24 jam sebelum jam sewa.</li>
+          <li>Loker ditahan 30 menit, bisa diperpanjang 10 menit satu kali tanpa biaya.</li>
+          <li><b>Batal 2 jam atau lebih sebelum datang:</b> uang kembali 100%.</li>
+          <li><b>Batal kurang dari 2 jam:</b> uang kembali 50%.</li>
+          <li><b>Tidak datang:</b> pembayaran hangus.</li>
+          <li>Nomor loker ditetapkan saat kamu tiba dan scan QR.</li>
+        </ul>
+      </div>
+    </div>
+    <div class="end"><p class="big" role="img" aria-label="Lock n Go"></p><button class="btn" data-go="hero">Ulangi dari awal</button></div>
+    <p class="fine">Venture Creation - LocknGo</p>
+  </div>
+</section>
+<div id="nogl" hidden>Perangkat atau browser ini belum bisa menampilkan 3D (WebGL2). Coba buka di Chrome atau Safari terbaru. Informasi tarif tetap bisa dibaca di bawah.</div>
+<script>
+/* ===== Mini WebGL2 engine ===== */
+const TAU = Math.PI * 2;
+const clamp = (v, a = 0, b = 1) => v < a ? a : v > b ? b : v;
+const lerp = (a, b, t) => a + (b - a) * t;
+const ramp = (a, b, v) => clamp((v - a) / (b - a));
+const smooth = (a, b, v) => { const t = ramp(a, b, v); return t * t * (3 - 2 * t); };
+const ease = t => t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+const mix3 = (a, b, t) => [lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t)];
+const hexRGB = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255);
+const lin = h => hexRGB(h).map(c => Math.pow(c, 2.2));
+const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+const add = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
+const mulS = (a, s) => [a[0] * s, a[1] * s, a[2] * s];
+const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+const norm = a => { const l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
+
+const M4 = {
+  mul(o, a, b) {
+    for (let c = 0; c < 4; c++) {
+      const b0 = b[c * 4], b1 = b[c * 4 + 1], b2 = b[c * 4 + 2], b3 = b[c * 4 + 3];
+      for (let r = 0; r < 4; r++) o[c * 4 + r] = a[r] * b0 + a[4 + r] * b1 + a[8 + r] * b2 + a[12 + r] * b3;
+    }
+    return o;
+  },
+  compose(o, p, r, s) {
+    const cx = Math.cos(r[0]), sx = Math.sin(r[0]), cy = Math.cos(r[1]), sy = Math.sin(r[1]), cz = Math.cos(r[2]), sz = Math.sin(r[2]);
+    const X = typeof s === 'number' ? s : s[0], Y = typeof s === 'number' ? s : s[1], Z = typeof s === 'number' ? s : s[2];
+    o[0] = (cy * cz + sy * sx * sz) * X; o[1] = (cx * sz) * X; o[2] = (-sy * cz + cy * sx * sz) * X; o[3] = 0;
+    o[4] = (-cy * sz + sy * sx * cz) * Y; o[5] = (cx * cz) * Y; o[6] = (sy * sz + cy * sx * cz) * Y; o[7] = 0;
+    o[8] = (sy * cx) * Z; o[9] = (-sx) * Z; o[10] = (cy * cx) * Z; o[11] = 0;
+    o[12] = p[0]; o[13] = p[1]; o[14] = p[2]; o[15] = 1;
+    return o;
+  },
+  perspective(fov, asp, n, f, sx, sy) {
+    const t = 1 / Math.tan(fov / 2), o = new Float32Array(16);
+    o[0] = t / asp; o[5] = t; o[8] = -sx; o[9] = -sy; o[10] = (f + n) / (n - f); o[11] = -1; o[14] = 2 * f * n / (n - f);
+    return o;
+  },
+  ortho(s, n, f) {
+    const o = new Float32Array(16);
+    o[0] = 1 / s; o[5] = 1 / s; o[10] = -2 / (f - n); o[14] = -(f + n) / (f - n); o[15] = 1;
+    return o;
+  },
+  lookAt(e, c, up) {
+    const z = norm(sub(e, c)), x = norm(cross(up, z)), y = cross(z, x);
+    return new Float32Array([x[0], y[0], z[0], 0, x[1], y[1], z[1], 0, x[2], y[2], z[2], 0, -dot(x, e), -dot(y, e), -dot(z, e), 1]);
+  },
+  point(m, p) { return [m[0] * p[0] + m[4] * p[1] + m[8] * p[2] + m[12], m[1] * p[0] + m[5] * p[1] + m[9] * p[2] + m[13], m[2] * p[0] + m[6] * p[1] + m[10] * p[2] + m[14]]; }
+};
+
+/* ----- geometry (CPU side) ----- */
+function geoBuilder() {
+  const P = [], N = [], U = [], I = [], E = [];
+  return {
+    v(p, n, u) { P.push(...p); N.push(...n); U.push(...(u || [0, 0])); return P.length / 3 - 1; },
+    tri(a, b, c) { I.push(a, b, c); }, quad(a, b, c, d) { I.push(a, b, c, a, c, d); },
+    edge(a, b) { E.push(...a, ...b); },
+    done() { return { P: new Float32Array(P), N: new Float32Array(N), U: new Float32Array(U), I: new Uint16Array(I), E: new Float32Array(E) }; }
+  };
+}
+const GEO = {};
+function cached(k, f) { return GEO[k] || (GEO[k] = f()); }
+function boxGeo(w, h, d) {
+  return cached(`b${w},${h},${d}`, () => {
+    const g = geoBuilder(), x = w / 2, y = h / 2, z = d / 2;
+    const F = [[[0, 0, 1], [-x, -y, z], [x, -y, z], [x, y, z], [-x, y, z]], [[0, 0, -1], [x, -y, -z], [-x, -y, -z], [-x, y, -z], [x, y, -z]],
+      [[1, 0, 0], [x, -y, z], [x, -y, -z], [x, y, -z], [x, y, z]], [[-1, 0, 0], [-x, -y, -z], [-x, -y, z], [-x, y, z], [-x, y, -z]],
+      [[0, 1, 0], [-x, y, z], [x, y, z], [x, y, -z], [-x, y, -z]], [[0, -1, 0], [-x, -y, -z], [x, -y, -z], [x, -y, z], [-x, -y, z]]];
+    for (const [n, ...c] of F) { const i = c.map((p, k) => g.v(p, n, [k === 1 || k === 2 ? 1 : 0, k > 1 ? 1 : 0])); g.quad(...i); }
+    for (const s of [-1, 1]) for (const t of [-1, 1]) { g.edge([-x, s * y, t * z], [x, s * y, t * z]); g.edge([s * x, -y, t * z], [s * x, y, t * z]); g.edge([s * x, t * y, -z], [s * x, t * y, z]); }
+    return g.done();
+  });
+}
+function rboxGeo(w, h, d, r, b = .006) {
+  return cached(`r${w},${h},${d},${r},${b}`, () => {
+    const g = geoBuilder(), seg = 5, pts = [];
+    const corners = [[w / 2 - r, h / 2 - r, 0], [-w / 2 + r, h / 2 - r, 1], [-w / 2 + r, -h / 2 + r, 2], [w / 2 - r, -h / 2 + r, 3]];
+    for (const [cx, cy, q] of corners) for (let i = 0; i <= seg; i++) { const a = (q + i / seg) * Math.PI / 2; pts.push({ c: [cx, cy], n: [Math.cos(a), Math.sin(a)] }); }
+    const n = pts.length, z = d / 2;
+    const ring = (rad, zz, nz, k) => pts.map(p => g.v([p.c[0] + p.n[0] * rad, p.c[1] + p.n[1] * rad, zz], norm([p.n[0] * k, p.n[1] * k, nz])));
+    const join = (A, B) => { for (let i = 0; i < n; i++) { const j = (i + 1) % n; g.quad(A[i], A[j], B[j], B[i]); } };
+    join(ring(r - b, -z, -1, .6), ring(r, -z + b, 0, 1));
+    join(ring(r, -z + b, 0, 1), ring(r, z - b, 0, 1));
+    join(ring(r, z - b, .25, 1), ring(r - b, z, 1, .35));
+    for (const s of [1, -1]) {
+      const c = g.v([0, 0, s * z], [0, 0, s]);
+      const R = pts.map(p => g.v([p.c[0] + p.n[0] * (r - b), p.c[1] + p.n[1] * (r - b), s * z], [0, 0, s]));
+      for (let i = 0; i < n; i++) { const j = (i + 1) % n; s > 0 ? g.tri(c, R[i], R[j]) : g.tri(c, R[j], R[i]); }
+      for (let i = 0; i < n; i++) { const j = (i + 1) % n, a = pts[i], q = pts[j]; g.edge([a.c[0] + a.n[0] * r, a.c[1] + a.n[1] * r, s * z], [q.c[0] + q.n[0] * r, q.c[1] + q.n[1] * r, s * z]); }
+    }
+    return g.done();
+  });
+}
+function cylGeo(r, h, seg = 20) {
+  return cached(`c${r},${h},${seg}`, () => {
+    const g = geoBuilder(), y = h / 2;
+    for (let i = 0; i < seg; i++) {
+      const a = i / seg * TAU, b = (i + 1) / seg * TAU, A = [Math.cos(a), Math.sin(a)], B = [Math.cos(b), Math.sin(b)];
+      g.quad(g.v([A[0] * r, -y, A[1] * r], [A[0], 0, A[1]]), g.v([A[0] * r, y, A[1] * r], [A[0], 0, A[1]]), g.v([B[0] * r, y, B[1] * r], [B[0], 0, B[1]]), g.v([B[0] * r, -y, B[1] * r], [B[0], 0, B[1]]));
+      for (const s of [-1, 1]) { g.tri(g.v([0, s * y, 0], [0, s, 0]), g.v([A[0] * r, s * y, A[1] * r], [0, s, 0]), g.v([B[0] * r, s * y, B[1] * r], [0, s, 0])); g.edge([A[0] * r, s * y, A[1] * r], [B[0] * r, s * y, B[1] * r]); }
+    }
+    return g.done();
+  });
+}
+function quadGeo(w, h) {
+  return cached(`q${w},${h}`, () => {
+    const g = geoBuilder(), x = w / 2, y = h / 2;
+    g.quad(g.v([-x, -y, 0], [0, 0, 1], [0, 0]), g.v([x, -y, 0], [0, 0, 1], [1, 0]), g.v([x, y, 0], [0, 0, 1], [1, 1]), g.v([-x, y, 0], [0, 0, 1], [0, 1]));
+    return g.done();
+  });
+}
+/* frustum along +z, used for the scanner beam */
+function beamGeo(w0, h0, w1, h1, len) {
+  return cached(`beam${w0},${h0},${w1},${h1},${len}`, () => {
+    const g = geoBuilder(), A = [[-w0, -h0], [w0, -h0], [w0, h0], [-w0, h0]].map(p => [p[0] / 2, p[1] / 2, 0]), B = [[-w1, -h1], [w1, -h1], [w1, h1], [-w1, h1]].map(p => [p[0] / 2, p[1] / 2, len]);
+    for (let i = 0; i < 4; i++) { const j = (i + 1) % 4; g.quad(g.v(A[i], [0, 0, 1], [0, 0]), g.v(A[j], [0, 0, 1], [1, 0]), g.v(B[j], [0, 0, 1], [1, 1]), g.v(B[i], [0, 0, 1], [0, 1])); }
+    return g.done();
+  });
+}
+function tubeGeo(path, r, seg = 6) {
+  const g = geoBuilder(), rings = [];
+  for (let k = 0; k < path.length - 1; k++) {
+    const a = path[k], b = path[k + 1], t = norm(sub(b, a));
+    const u = norm(cross(Math.abs(t[1]) > .9 ? [1, 0, 0] : [0, 1, 0], t)), v = cross(t, u);
+    const A = [], B = [];
+    for (let i = 0; i <= seg; i++) { const q = i / seg * TAU, n = add(mulS(u, Math.cos(q)), mulS(v, Math.sin(q))); A.push(g.v(add(a, mulS(n, r)), n)); B.push(g.v(add(b, mulS(n, r)), n)); }
+    for (let i = 0; i < seg; i++) g.quad(A[i], A[i + 1], B[i + 1], B[i]);
+    g.edge(a, b);
+  }
+  return g.done();
+}
+
+/* ----- scene graph ----- */
+class Node {
+  constructor(o = {}) {
+    this.p = [0, 0, 0]; this.r = [0, 0, 0]; this.s = 1; this.children = []; this.mesh = null; this.mat = null;
+    this.visible = true; this.alpha = 1; this.ghost = 0; this.solid = false; this.cast = true; this.world = new Float32Array(16); this.local = new Float32Array(16);
+    Object.assign(this, o);
+  }
+  add(...c) { this.children.push(...c); return c[0]; }
+}
+function Mat(color, o = {}) {
+  return Object.assign({ color: typeof color === 'string' ? lin(color) : color, metal: .2, rough: .5, emis: [0, 0, 0], tex: null, unlit: false, additive: false, transparent: false, opacity: 1, depthTest: true }, o);
+}
+
+/* ----- renderer ----- */
+const VS = `#version 300 es
+layout(location=0) in vec3 aP; layout(location=1) in vec3 aN; layout(location=2) in vec2 aU;
+uniform mat4 uM,uVP,uLVP; out vec3 vW,vN; out vec2 vU; out vec4 vL;
+void main(){ vec4 w=uM*vec4(aP,1.); vW=w.xyz; vN=mat3(uM)*aN; vU=aU; vL=uLVP*w; gl_Position=uVP*w; }`;
+const FS = `#version 300 es
+precision highp float; precision highp sampler2DShadow;
+in vec3 vW,vN; in vec2 vU; in vec4 vL; out vec4 o;
+uniform vec3 uColor,uEmis,uCam,uPPos,uPCol; uniform float uMetal,uRough,uAlpha,uGhost,uTexel,uShadowK;
+uniform int uMode; uniform bool uTexOn; uniform sampler2D uTex; uniform sampler2DShadow uShadow;
+const vec3 L1=vec3(-.397,.737,.547), L2=vec3(.802,.267,.535), L3=vec3(.3,.45,-.84);
+float shadow(){ vec3 q=vL.xyz/vL.w*.5+.5; if(q.x<0.||q.x>1.||q.y<0.||q.y>1.||q.z>1.) return 1.;
+  float s=0.; for(int x=-1;x<=1;x++) for(int y=-1;y<=1;y++) s+=texture(uShadow,vec3(q.xy+vec2(x,y)*uTexel*1.4,q.z-.0022)); return s/9.; }
+vec3 env(vec3 r){ vec3 c=mix(vec3(.07,.05,.045),vec3(.55,.53,.52),smoothstep(-.3,.8,r.y));
+  c+=vec3(1.4,1.35,1.28)*pow(max(dot(r,normalize(vec3(-.5,.6,.62))),0.),18.);
+  c+=vec3(.8,.82,.9)*pow(max(dot(r,normalize(vec3(.85,.15,.45))),0.),30.); return c; }
+vec3 out3(vec3 c){ vec3 k=vec3(.9); c=mix(c,k+.1*(1.-exp(-(c-k)/.1)),step(k,c)); return pow(max(c,0.),vec3(1./2.2)); }
+void main(){
+  if(uMode==2){ float d=length(vW.xz*vec2(.34,.55)); float f=1.-smoothstep(.35,1.35,d);
+    float sh=(1.-shadow())*.5; float ao=(1.-smoothstep(.0,.55,length(max(abs(vW.xz)-vec2(1.9,.2),0.))))*.42;
+    float a=clamp(sh+ao,0.,.75)*f*uAlpha*uShadowK; o=vec4(vec3(.05,.01,.01)*a,a); return; }
+  vec3 base=uColor; float a=uAlpha;
+  if(uTexOn){ vec4 t=texture(uTex,vU); vec3 tc=t.a>0.?t.rgb/t.a:vec3(0); base*=pow(tc,vec3(2.2)); a*=t.a; }
+  if(uMode==1){ vec3 c=out3(base+uEmis); o=vec4(c*a,a); return; }
+  vec3 n=normalize(vN), v=normalize(uCam-vW); if(!gl_FrontFacing) n=-n;
+  float sh=shadow();
+  float d1=max(dot(n,L1),0.)*sh, d2=max(dot(n,L2),0.), d3=max(dot(n,L3),0.);
+  vec3 amb=mix(vec3(.24,.17,.15),vec3(.66,.64,.66),n.y*.5+.5);
+  vec3 diff=base*(amb+vec3(1.02,.98,.92)*d1+vec3(.12,.13,.17)*d2+vec3(.22,.18,.2)*d3)*(1.-uMetal*.55);
+  vec3 F0=mix(vec3(.035),base,uMetal); float fr=pow(1.-max(dot(n,v),0.),5.);
+  vec3 F=F0+(1.-F0)*fr*(1.-uRough);
+  float sp=mix(220.,8.,uRough);
+  vec3 h=normalize(L1+v);
+  vec3 spec=F*pow(max(dot(n,h),0.),sp)*(1.-uRough)*3.*sh + F*env(reflect(-v,n))*(1.-uRough*.78);
+  vec3 pl=uPPos-vW; float pd=length(pl); vec3 point=(base*.8+.08)*uPCol*max(dot(n,pl/pd),0.)/(1.+pd*pd*26.);
+  vec3 c=diff+spec+uEmis+point;
+  if(uGhost>0.){ float edge=pow(1.-abs(dot(n,v)),2.); a*=mix(1.,.035+.2*edge,uGhost); c=mix(c,vec3(.35,.52,.85),uGhost*.8); }
+  o=vec4(out3(c)*a,a);
+}`;
+const SVS = `#version 300 es
+layout(location=0) in vec3 aP; uniform mat4 uM,uVP; void main(){ gl_Position=uVP*uM*vec4(aP,1.); }`;
+const SFS = `#version 300 es
+precision mediump float; uniform vec4 uC; out vec4 o; void main(){ o=uC; }`;
+
+class Renderer {
+  constructor(canvas, lowPower) {
+    const gl = canvas.getContext('webgl2', { antialias: true, alpha: true, premultipliedAlpha: true });
+    if (!gl) throw new Error('WebGL2 tidak tersedia');
+    this.gl = gl; this.canvas = canvas;
+    this.prog = this.program(VS, FS); this.flat = this.program(SVS, SFS);
+    this.size = lowPower ? 1024 : 2048;
+    const t = this.shadowTex = gl.createTexture();
+    gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, t);
+    gl.texStorage2D(gl.TEXTURE_2D, 1, gl.DEPTH_COMPONENT24, this.size, this.size);
+    for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE], [gl.TEXTURE_COMPARE_MODE, gl.COMPARE_REF_TO_TEXTURE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
+    this.fbo = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, this.fbo);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, t, 0);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    this.lvp = M4.mul(new Float32Array(16), M4.ortho(3.4, 1, 16), M4.lookAt(add([0, 1, 0], mulS([-.397, .737, .547], 7)), [0, 1, 0], [0, 1, 0]));
+    this.pointPos = [0, 0, 0]; this.pointCol = [0, 0, 0];
+  }
+  program(v, f) {
+    const gl = this.gl, p = gl.createProgram();
+    for (const [type, src] of [[gl.VERTEX_SHADER, v], [gl.FRAGMENT_SHADER, f]]) {
+      const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s);
+      if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s));
+      gl.attachShader(p, s);
+    }
+    gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
+    const u = {}; const n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS);
+    for (let i = 0; i < n; i++) { const a = gl.getActiveUniform(p, i); u[a.name] = gl.getUniformLocation(p, a.name); }
+    return { p, u };
+  }
+  upload(m) {
+    if (m.vao) return m;
+    const gl = this.gl;
+    m.vao = gl.createVertexArray(); gl.bindVertexArray(m.vao);
+    [[m.P, 3], [m.N, 3], [m.U, 2]].forEach(([d, s], i) => { const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, d, gl.STATIC_DRAW); gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, s, gl.FLOAT, false, 0, 0); });
+    const ib = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, m.I, gl.STATIC_DRAW);
+    m.evao = gl.createVertexArray(); gl.bindVertexArray(m.evao);
+    const eb = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, eb); gl.bufferData(gl.ARRAY_BUFFER, m.E, gl.STATIC_DRAW); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0);
+    gl.bindVertexArray(null);
+    return m;
+  }
+  texture(canvas, old) {
+    const gl = this.gl, t = old || gl.createTexture();
+    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, t);
+    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, canvas);
+    gl.generateMipmap(gl.TEXTURE_2D);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    return t;
+  }
+  render(root, cam, ground) {
+    const gl = this.gl, list = [];
+    const identity = new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
+    const walk = (n, pm, alpha, ghost) => {
+      if (!n.visible) return;
+      const a = alpha * n.alpha; if (a < .004) return;
+      const g = n.solid ? n.ghost : Math.max(ghost, n.ghost);
+      M4.compose(n.local, n.p, n.r, n.s); M4.mul(n.world, pm, n.local);
+      if (n.mesh) list.push({ n, a: a * n.mat.opacity, g, d: Math.hypot(n.world[12] - cam.pos[0], n.world[13] - cam.pos[1], n.world[14] - cam.pos[2]) });
+      for (const c of n.children) walk(c, n.world, a, g);
+    };
+    walk(root, identity, 1, 0);
+    const draw = (m) => { gl.bindVertexArray(m.vao); gl.drawElements(gl.TRIANGLES, m.I.length, gl.UNSIGNED_SHORT, 0); };
+    /* shadow pass */
+    gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, null);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, this.fbo); gl.viewport(0, 0, this.size, this.size);
+    gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.disable(gl.BLEND); gl.disable(gl.CULL_FACE); gl.clear(gl.DEPTH_BUFFER_BIT);
+    gl.useProgram(this.flat.p); gl.uniformMatrix4fv(this.flat.u.uVP, false, this.lvp); gl.uniform4f(this.flat.u.uC, 0, 0, 0, 0);
+    for (const it of list) {
+      if (!it.n.cast || it.a < .6 || it.g > .3 || it.n.mat.unlit || it.n.mat.transparent) continue;
+      this.upload(it.n.mesh); gl.uniformMatrix4fv(this.flat.u.uM, false, it.n.world); draw(it.n.mesh);
+    }
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, this.shadowTex);
+    /* main pass */
+    gl.viewport(0, 0, this.canvas.width, this.canvas.height); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    const { p, u } = this.prog; gl.useProgram(p);
+    gl.uniformMatrix4fv(u.uVP, false, cam.vp); gl.uniformMatrix4fv(u.uLVP, false, this.lvp);
+    gl.uniform3fv(u.uCam, cam.pos); gl.uniform1i(u.uTex, 0); gl.uniform1i(u.uShadow, 1); gl.uniform1f(u.uTexel, 1 / this.size);
+    gl.uniform3fv(u.uPPos, this.pointPos); gl.uniform3fv(u.uPCol, this.pointCol);
+    gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    const one = (it) => {
+      const { n } = it, m = n.mat; this.upload(n.mesh);
+      gl.uniformMatrix4fv(u.uM, false, n.world); gl.uniform3fv(u.uColor, m.color); gl.uniform3fv(u.uEmis, n.emis || m.emis);
+      gl.uniform1f(u.uMetal, m.metal); gl.uniform1f(u.uRough, m.rough); gl.uniform1f(u.uAlpha, it.a); gl.uniform1f(u.uGhost, it.g);
+      gl.uniform1i(u.uMode, m.unlit ? 1 : 0); gl.uniform1i(u.uTexOn, m.tex ? 1 : 0);
+      gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, m.tex);
+      draw(n.mesh);
+    };
+    const opaque = [], blend = [];
+    for (const it of list) ((it.a < .999 || it.g > .01 || it.n.mat.transparent || it.n.mat.additive) ? blend : opaque).push(it);
+    for (const it of opaque) one(it);
+    if (ground && ground.alpha > .01) {
+      gl.depthMask(false); this.upload(ground.mesh);
+      M4.compose(ground.local, ground.p, ground.r, ground.s);
+      gl.uniformMatrix4fv(u.uM, false, ground.local); gl.uniform1i(u.uMode, 2); gl.uniform1i(u.uTexOn, 0); gl.uniform1f(u.uAlpha, ground.alpha); gl.uniform1f(u.uShadowK, 1); gl.uniform1f(u.uGhost, 0);
+      draw(ground.mesh);
+    }
+    gl.depthMask(false);
+    blend.sort((a, b) => (a.n.mat.additive - b.n.mat.additive) || (b.d - a.d));
+    for (const it of blend) {
+      gl.blendFunc(gl.ONE, it.n.mat.additive ? gl.ONE : gl.ONE_MINUS_SRC_ALPHA);
+      it.n.mat.depthTest ? gl.enable(gl.DEPTH_TEST) : gl.disable(gl.DEPTH_TEST);
+      one(it);
+    }
+    gl.enable(gl.DEPTH_TEST);
+    /* blueprint edges for ghosted parts */
+    gl.useProgram(this.flat.p); gl.uniformMatrix4fv(this.flat.u.uVP, false, cam.vp); gl.blendFunc(gl.ONE, gl.ONE);
+    for (const it of list) {
+      if (it.g < .03 || !it.n.mesh.E.length) continue;
+      const k = it.g * Math.min(1, it.a * 1.5) * .34;
+      this.upload(it.n.mesh); gl.uniformMatrix4fv(this.flat.u.uM, false, it.n.world); gl.uniform4f(this.flat.u.uC, .36 * k, .62 * k, 1 * k, k);
+      gl.bindVertexArray(it.n.mesh.evao); gl.drawArrays(gl.LINES, 0, it.n.mesh.E.length / 3);
+    }
+    gl.depthMask(true); gl.bindVertexArray(null);
+  }
+}
+
+/* traced from the final LOCK N GO logo file (2348 x 472) */
+const LOGO_WINE = "M449.5 439.5L435.5 440L420.5 439.5L412.5 438.8L392.5 434.8L379.5 430.9L361.5 422.7L350.5 415.7L340.5 407.8L330.1 397.5L322.2 387.5L314.3 374.5L308.1 361.5L304.3 350.5L300.1 334.5L297.2 316.5L296.3 304.5L296.2 164.5L298.2 146.5L301.3 131.5L306.2 115.5L310.3 105.5L318.2 90.5L329.2 75.5L340.5 64.2L353.5 54.2L365.5 47.3L385.5 39.3L401.5 35.2L421.5 32.4L442.5 32.1L457.5 33.1L475.5 36.1L483.5 38.3L494.5 42.1L508.5 48.5L516.5 53.2L530.5 63.4L541.7 74.5L548.7 83.5L555.8 94.5L561.9 106.5L568.8 125.5L571.8 137.5L574.8 156.5L575.7 168.5L575.7 304.5L574.8 315.5L571.8 334.5L568.9 346.5L561.9 365.5L552.9 382.5L541.6 397.5L531.5 407.6L515.5 419.6L499.5 427.9L483.5 433.7L465.5 437.7ZM777.5 439.5L755.5 439.9L743.5 438.8L727.5 435.9L708.5 429.9L693.5 422.9L680.5 414.9L666.5 403.8L658.2 395.5L648.2 383.5L635.3 363.5L628.1 348.5L623.3 336.5L618.2 320.5L614.2 303.5L610.2 277.5L608.4 254.5L608.1 229.5L609.2 205.5L612.2 179.5L616.2 159.5L621.2 141.5L627.2 125.5L634.3 110.5L643.2 95.5L652.1 83.5L665.5 69.2L677.5 59.3L691.5 50.2L705.5 43.3L719.5 38.2L737.5 34.2L754.5 32.2L774.5 32.2L795.5 34.1L814.5 38.1L833.5 44.3L850.5 52.2L868.5 63.2L884.5 76.1L900.3 92.5L819.5 163.2L807.5 152.4L795.5 145.3L789.5 143.1L780.5 141.1L772.5 140.2L761.5 140.1L750.5 142.3L741.5 147.1L733.1 155.5L728.2 163.5L725.1 170.5L720.2 187.5L717.2 207.5L716.1 224.5L716.3 251.5L718.1 272.5L721.1 288.5L726.3 304.5L733.1 316.5L741.5 324.9L748.5 329L758.5 331.8L772.5 331.8L789.5 328.8L799.5 324.8L807.5 319.8L819.5 308.8L900.3 379.5L887 393.5L877.5 401.9L865.5 410.8L848.5 420.9L832.5 427.9L814.5 433.8L794.5 437.8ZM1877.5 439.6L1859.5 439.9L1847.5 438.8L1831.5 435.9L1814.5 430.8L1798.5 423.7L1786.5 416.7L1770.5 404.9L1756.2 390.5L1745.2 376.5L1738.2 365.5L1730.2 350.5L1724.3 336.5L1719.2 321.5L1715.3 306.5L1712.3 291.5L1710.1 275.5L1708.3 251.5L1708.3 222.5L1710.1 195.5L1713.2 175.5L1717.2 157.5L1722.1 141.5L1728.4 125.5L1736.5 109.5L1745.2 95.5L1757.2 80.5L1770.5 67.3L1786.5 55.1L1798.5 48.2L1814.5 41.1L1823.5 38.2L1840.5 34.1L1858.5 32.2L1878.5 32.2L1899.5 34.1L1918.5 38.1L1937.5 44.3L1954.5 52.2L1972.5 63.2L1988.5 76.1L2004.3 92.5L1923.5 163.2L1911.5 152.4L1903.5 147.3L1896.5 144.2L1889.5 142.1L1877.5 140.3L1861.5 140.3L1856.5 141.1L1847.5 144.4L1839.5 150.3L1831.2 161.5L1824.3 176.5L1819.1 196.5L1816.2 222.5L1816.2 248.5L1817.2 262.5L1819.3 276.5L1824.2 295.5L1831.1 310.5L1835.1 316.5L1840.7 322.5L1847.5 327.6L1852.5 329.9L1862.5 331.8L1863.5 331.9L1864 330.5L1864 226.5L1864.5 226L2005.5 226L2006 226.5L2006 308.5L2004.8 328.5L2000.7 349.5L1996.8 361.5L1991.8 372.5L1987.8 379.5L1978.8 392.5L1968.5 403.8L1956.5 413.8L1942.5 422.8L1924.5 430.9L1911.5 434.9L1896.5 437.9ZM2188.5 439.6L2172.5 439.9L2153.5 438.9L2136.5 435.8L2125.5 432.7L2116.5 429.7L2101.5 422.7L2090.5 415.7L2080.5 407.8L2070.1 397.5L2062.2 387.5L2054.3 374.5L2048.1 361.5L2044.3 350.5L2040.1 334.5L2037.2 316.5L2036.3 304.5L2036.2 164.5L2038.2 146.5L2041.3 131.5L2046.2 115.5L2050.3 105.5L2058.2 90.5L2069.2 75.5L2080.5 64.2L2093.5 54.2L2105.5 47.3L2125.5 39.3L2141.5 35.2L2161.5 32.4L2183.5 32.1L2198.5 33.2L2210.5 35.2L2226.5 39.3L2239.5 44.1L2251.5 50.2L2262.5 57.1L2272.5 65.3L2279.8 72.5L2288.8 83.5L2294.8 92.5L2302.8 108.5L2307.9 122.5L2311.8 137.5L2314.8 156.5L2315.7 169.5L2315.7 304.5L2313.8 323.5L2311.8 334.5L2307.9 349.5L2302 365.5L2292.9 382.5L2282.7 396.5L2271.5 407.8L2255.5 419.7L2239.5 427.9L2226.5 432.7L2205.5 437.7ZM263.5 436L32.5 436L32 435.5L32 36.5L32.5 36L143.5 36L144 36.5L144 331.5L144.5 332L263.5 332L264 332.5L264 435.5ZM1235.5 435.8L1108.5 436L1107.1 434.5L1040.5 308.9L1040 310.5L1040 435.5L1039.5 436L928.5 436L928 435.5L928 36.5L928.5 36L1039.5 36L1040 36.5L1040 169.5L1040.5 170.9L1103.2 37.5L1104.5 36L1226.5 36L1227.8 36.5L1120.2 235.5L1120.2 236.5ZM1623.5 435.8L1508.5 436L1507.8 435.5L1424.5 257.1L1424 258.5L1424 435.5L1423.5 436L1312.5 436L1312 435.5L1312 36.5L1312.5 36L1427.5 36L1428.2 36.5ZM441.1 339.5L444.5 338.8L450.5 335.9L455.9 330.5L459.9 322.5L462.8 310.5L464 292.5L463.9 174.5L461.7 155.5L458.7 146.5L455.9 141.5L451.5 136.9L447.5 134.4L440.5 132.3L435.5 132L431.5 132.3L424.5 134.3L418.5 138.6L413.1 146.5L411.2 151.5L409.2 160.5L408 173.5L408.1 298.5L410.2 316.5L413.2 325.5L416 330.5L421.5 335.9L427.5 338.9L435.5 340ZM2181.1 339.5L2184.5 338.8L2190.5 335.9L2195.9 330.5L2199.9 322.5L2202.8 310.5L2204 292.5L2203.9 174.5L2201.7 155.5L2198.7 146.5L2195.9 141.5L2191.5 136.9L2187.5 134.4L2180.5 132.3L2175.5 132L2171.5 132.3L2164.5 134.3L2158.5 138.6L2153.1 146.5L2151.2 151.5L2149.2 160.5L2148 173.5L2148.1 298.5L2150.2 316.5L2153.2 325.5L2156 330.5L2161.5 335.9L2167.5 338.9L2175.5 340Z";
+const LOGO_KEY = [[1583.5, 232.0], [1553.5, 232.0], [1552.0, 231.5], [1556.3, 204.5], [1553.2, 201.5], [1549.4, 195.5], [1548.3, 191.5], [1548.2, 184.5], [1549.3, 180.5], [1553.1, 174.5], [1556.5, 171.4], [1560.5, 169.4], [1568.5, 168.0], [1575.5, 169.5], [1579.5, 171.4], [1581.9, 173.5], [1586.7, 180.5], [1588.0, 187.5], [1586.9, 194.5], [1584.5, 199.2], [1579.7, 204.5], [1583.8, 230.5]];
+
+/* ===== Opening: the final logo, with the gold part of the N as a working locker door =====
+   One value drives the door:  open = click + (1 - click) * scroll
+   so clicking and scrolling always continue from whatever is on screen. */
+const LOGO_GOLD = '#F5B50A', LOGO_RED = '#780115';
+const DOOR = [[1512,36.5],[1512.5,36],[1573.5,36.2],[1579.5,37.1],[1589.5,40.2],[1597.5,44.3],[1607.6,52.5],[1612.8,58.5],[1616.7,64.5],[1619.8,70.5],[1621.9,76.5],[1623.8,86.5],[1624,92.5],[1624,435.5],[1623.4,436],[1512,208]];
+const pathOf = pts => 'M' + pts.map(p => `${p[0].toFixed(2)} ${p[1].toFixed(2)}`).join('L') + 'Z';
+const logoSVG = () => `<svg viewBox="30 28 2290 416" aria-hidden="true" focusable="false"><path fill="${LOGO_GOLD}" d="${pathOf([[1510,36],...DOOR.slice(1, 14),[1623,437],[1510,208]])}"/><path class="ink" fill="${LOGO_RED}" fill-rule="evenodd" d="${LOGO_WINE}"/><path fill="${LOGO_RED}" d="${pathOf(LOGO_KEY)}"/></svg>`;
+
+function createLogoDoor(host, reduced) {
+  const HINGE = 1624, VX = 1400, VY = 236, DIST = 900, THICK = 15, MAX = 104;
+  host.innerHTML = `
+  <svg id="stage" aria-hidden="true">
+    <defs>
+      <radialGradient id="g-wall" cx="50%" cy="44%" r="75%"><stop offset="0" stop-color="#fffaf0"/><stop offset="1" stop-color="#f5e6c8"/></radialGradient>
+      <radialGradient id="g-light" gradientUnits="userSpaceOnUse" cx="1556" cy="92" r="250"><stop offset="0" stop-color="#fffbe8"/><stop offset=".3" stop-color="#ffd978"/><stop offset=".68" stop-color="#a8501c"/><stop offset="1" stop-color="#2c040b"/></radialGradient>
+      <linearGradient id="g-sheen" x1="0" y1="0" x2="1" y2=".35"><stop offset="0" stop-color="#fff" stop-opacity=".75"/><stop offset=".55" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#5a2800" stop-opacity=".45"/></linearGradient>
+      <linearGradient id="g-hinge" x1="1" y1="0" x2="0" y2="0"><stop offset="0" stop-color="#1c0005" stop-opacity=".7"/><stop offset=".65" stop-color="#1c0005" stop-opacity="0"/></linearGradient>
+      <linearGradient id="g-plate" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#b3aba5"/><stop offset=".5" stop-color="#8a827d"/><stop offset="1" stop-color="#655d59"/></linearGradient>
+      <filter id="f-soft" x="-80%" y="-30%" width="260%" height="160%"><feGaussianBlur stdDeviation="16"/></filter>
+      <clipPath id="c-hole"><path d="${pathOf(DOOR)}"/></clipPath>
+    </defs>
+    <path id="wall" fill="url(#g-wall)" fill-rule="evenodd"/>
+    <g id="world">
+      <g id="inside" clip-path="url(#c-hole)">
+        <rect x="1508" y="30" width="122" height="412" fill="#2c040b"/>
+        <rect x="1508" y="30" width="122" height="412" fill="url(#g-light)"/>
+        <path d="M1512 36H1624L1606 66H1527Z" fill="#35070d" opacity=".5"/>
+        <path d="M1512 36L1527 66V292L1512 340Z" fill="#4a1008" opacity=".42"/>
+        <path d="M1624 36L1606 66V292L1624 340Z" fill="#3a0a06" opacity=".5"/>
+        <path d="M1527 66H1606V292H1527Z" fill="none" stroke="#ffe7ad" stroke-opacity=".5" stroke-width="1.4"/>
+        <path d="M1533 69H1600" stroke="#fffdf2" stroke-width="3.5" stroke-linecap="round"/>
+        <path d="M1527 292H1606L1624 340H1512Z" fill="#8c5a36"/>
+        <path d="M1535 298H1599L1611 328H1523Z" fill="#e9d9bd"/>
+        <path d="M1523 328H1611V333H1523Z" fill="#8f7d68"/>
+        <path d="M1512 340H1624V350H1512Z" fill="#f5b50a" opacity=".85"/>
+        <path d="M1512 350H1624V440H1512Z" fill="#25030a"/>
+        <rect id="hinge-shade" x="1508" y="30" width="122" height="412" fill="url(#g-hinge)"/>
+      </g>
+      <path id="under" fill="${LOGO_GOLD}" d="${pathOf([[1510,36],...DOOR.slice(1, 14),[1623,437],[1510,208]])}"/>
+      <g id="door-slot"></g>
+      <path id="letters" fill="${LOGO_RED}" fill-rule="evenodd" d="${LOGO_WINE}"/>
+      <path id="cast" fill="#3d0008" filter="url(#f-soft)"/>
+      <g id="door"><g id="door-sides"></g><path id="face"/><path id="sheen" fill="url(#g-sheen)"/><g id="front"><path id="key" fill="${LOGO_RED}"/></g>
+        <g id="back"><path id="plate" fill="url(#g-plate)"/><path id="lockbox" fill="#1c0b0f"/><path id="bolt" fill="#dedbd7"/><path id="led" fill="#ffb12e"/></g></g>
+    </g>
+  </svg>
+  <button id="n-door" type="button" aria-label="Pintu loker pada huruf N" aria-pressed="false"></button>`;
+  const q = s => host.querySelector(s);
+  const svg = q('#stage'), wall = q('#wall'), world = q('#world'), inside = q('#inside'), under = q('#under'), slot = q('#door-slot'), door = q('#door'), button = q('#n-door');
+  const sides = DOOR.map(() => { const p = document.createElementNS('http://www.w3.org/2000/svg', 'path'); q('#door-sides').appendChild(p); return p; });
+  let click = 0, target = 0, scrollOpen = 0, lastKey = '';
+  const openness = () => click + (1 - click) * scrollOpen;
+  button.addEventListener('click', () => {
+    if (scrollOpen > .98) return;              /* scrolling already holds it fully open */
+    target = target ? 0 : 1; button.setAttribute('aria-pressed', !!target);
+  });
+  const reset = () => { click = target = 0; button.setAttribute('aria-pressed', 'false'); };
+
+  function drawDoor(open) {
+    const release = smooth(0, .12, open);
+    const deg = open < .12 ? 3 * release : 3 + (MAX - 3) * ease(ramp(.12, 1, open));
+    const a = deg * Math.PI / 180, c = Math.cos(a), s = Math.sin(a);
+    const rot = (x, y, z) => [HINGE + (x - HINGE) * c + z * s, y, -(x - HINGE) * s + z * c];
+    const proj = (x, y, z = 0) => { const r = rot(x, y, z), k = DIST / (DIST - r[2]); return [VX + (r[0] - VX) * k, VY + (r[1] - VY) * k]; };
+    const shape = (pts, z) => pathOf(pts.map(p => proj(p[0], p[1], z)));
+    const sees = (n, at) => n[0] * (VX - at[0]) + n[1] * (VY - at[1]) + n[2] * (DIST - at[2]) > 0;
+    const frontOn = sees([s, 0, c], rot(1568, 220, 0)), moving = deg > .05;
+    DOOR.forEach((p, i) => {
+      const n = DOOR[(i + 1) % DOOR.length], nx = n[1] - p[1], ny = p[0] - n[0], len = Math.hypot(nx, ny) || 1;
+      const show = moving && sees([nx / len * c, ny / len, -nx / len * s], rot((p[0] + n[0]) / 2, (p[1] + n[1]) / 2, -THICK / 2));
+      sides[i].setAttribute('d', show ? pathOf([proj(...p, 0), proj(...n, 0), proj(...n, -THICK), proj(...p, -THICK)]) : '');
+      const col = ny / len < -.5 ? '#ffd35a' : nx / len < -.5 ? '#c98f05' : '#a87503';
+      sides[i].setAttribute('fill', col); sides[i].setAttribute('stroke', col); sides[i].setAttribute('stroke-width', '.6');
+    });
+    const face = shape(DOOR, frontOn ? 0 : -THICK);
+    q('#face').setAttribute('d', face);
+    q('#face').setAttribute('fill', frontOn ? `rgb(${mix3([245, 181, 10], [205, 143, 4], s).map(Math.round)})` : '#d49a07');
+    q('#sheen').setAttribute('d', face); q('#sheen').setAttribute('opacity', (s * .55).toFixed(3));
+    q('#front').style.display = frontOn ? '' : 'none'; q('#back').style.display = frontOn ? 'none' : '';
+    if (frontOn) { /* the keyhole turns first, then the door swings */
+      const t = release * Math.PI / 2, ct = Math.cos(t), st = Math.sin(t), kx = 1568, ky = 198;
+      q('#key').setAttribute('d', shape(LOGO_KEY.map(p => [kx + (p[0] - kx) * ct - (p[1] - ky) * st, ky + (p[0] - kx) * st + (p[1] - ky) * ct]), .4));
+    } else {
+      const z = -THICK - .5, box = (x0, y0, x1, y1) => shape([[x0, y0], [x1, y0], [x1, y1], [x0, y1]], z);
+      q('#plate').setAttribute('d', shape([[1520, 48], [1570, 48], [1592, 60], [1610, 82], [1612, 96], [1612, 392], [1520, 206]], z));
+      q('#lockbox').setAttribute('d', box(1522, 104, 1560, 178));
+      const out = lerp(1502, 1514, release); q('#bolt').setAttribute('d', box(out, 132, 1528, 150));
+      q('#led').setAttribute('d', box(1540, 112, 1550, 122));
+    }
+    q('#cast').setAttribute('d', pathOf([[1624, 62], [1624 + 74 * s, 96], [1624 + 74 * s, 448], [1624, 438]]));
+    q('#cast').setAttribute('opacity', (.26 * s).toFixed(3));
+    /* the closed door sits under the letters so the artwork matches the logo exactly */
+    const parent = moving ? world : slot;
+    if (door.parentNode !== parent) parent.appendChild(door);
+    under.style.display = moving ? 'none' : '';
+    q('#cast').style.display = moving ? '' : 'none';
+    inside.style.display = moving ? '' : 'none';
+    return moving;
+  }
+
+  /* p = progress through the opening section, sub = slogan element */
+  function update(p, dt, sub) {
+    scrollOpen = ramp(.012, .3, p);
+    click = reduced ? target : clamp(click + Math.sign(target - click) * Math.min(Math.abs(target - click), dt / 1.15));
+    if (scrollOpen >= .999) reset();           /* scroll takes over, invisibly, so scrolling back closes it */
+    const open = openness(), zoom = reduced ? 0 : ramp(.22, .56, p);
+    const fade = reduced ? smooth(.28, .5, p) : smooth(.535, .575, p);
+    const W = host.clientWidth, H = host.clientHeight;
+    const key = [open.toFixed(4), zoom.toFixed(4), p < .6 ? p.toFixed(3) : 'in', W, H].join();
+    if (key === lastKey) return open;
+    lastKey = key;
+    host.style.visibility = fade >= 1 ? 'hidden' : ''; host.style.opacity = 1 - fade;
+    /* set before any early return, so jumping past the opening also clears the slogan */
+    if (sub) { sub.style.opacity = 1 - smooth(.21, .28, p); sub.style.visibility = p > .29 ? 'hidden' : ''; }
+    if (fade >= 1) return open;
+    svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+    const narrow = W / H < .9;
+    const s0 = Math.min(W * (narrow ? .9 : .76), 1280, H * 2.6) / 2284, cx = W / 2, cy = H * .45;
+    const tx = 1566, ty = 134, s1 = Math.max(W / 104, H / 144) * 1.18, z = ease(zoom);
+    const sc = s0 * Math.pow(s1 / s0, z), m = smooth(0, .75, z);
+    const px = lerp(cx + (tx - 1174) * s0, W / 2, m), py = lerp(cy + (ty - 236) * s0, H / 2, m);
+    const toScreen = pt => [px + (pt[0] - tx) * sc, py + (pt[1] - ty) * sc];
+    world.setAttribute('transform', `translate(${px - tx * sc} ${py - ty * sc}) scale(${sc})`);
+    const moving = drawDoor(open);
+    wall.setAttribute('d', `M-10 -10H${W + 10}V${H + 10}H-10Z` + (moving ? pathOf(DOOR.map(toScreen)) : ''));
+    /* soft interior light comes on with the door, then gives way to the real locker behind the doorway */
+    inside.style.opacity = 1 - smooth(.34, .52, p);
+    q('#hinge-shade').setAttribute('opacity', (1 - .55 * open).toFixed(3));
+    q('#cast').style.visibility = zoom > .35 ? 'hidden' : '';
+    if (sub) sub.style.top = `${cy + 200 * s0 + Math.max(18, 70 * s0)}px`;
+    /* generous invisible hit area around the N */
+    const [x0, y0] = toScreen([1296, 20]), [x1, y1] = toScreen([1700, 452]);
+    const bw = Math.max(64, x1 - x0), bh = Math.max(64, y1 - y0);
+    Object.assign(button.style, { left: `${(x0 + x1 - bw) / 2}px`, top: `${(y0 + y1 - bh) / 2}px`, width: `${bw}px`, height: `${bh}px`, display: p > .24 ? 'none' : '' });
+    return open;
+  }
+  return { update, reset, get state() { return { click, target, scrollOpen, open: openness() }; } };
+}
+
+/* ===== LOCK N GO physical model (units: metres) ===== */
+const SUN = '#F7B638', WINE = '#780115';
+const DOOR_W = .55, M_H = .45, L_H = .90, DEPTH = .5, FRONT = .25;
+const KIOSK_W = .70, BASE = .08, TOP = BASE + L_H + 3 * M_H; /* 2.33 */
+const ROW_Y = [TOP - M_H / 2, TOP - M_H * 1.5, TOP - M_H * 2.5, BASE + L_H / 2];
+const colX = c => c < 3 ? -(KIOSK_W / 2 + 3 * DOOR_W) + DOOR_W * (c + .5) : KIOSK_W / 2 + DOOR_W * (c - 3 + .5);
+const SCAN_POS = [.14, 1.09, FRONT + .035];
+
+function canvas2d(w, h, draw) { const c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d'); draw(x, w, h); return c; }
+const FONT = "'Outfit','Inter',system-ui,sans-serif";
+function rr(x, a, b, w, h, r) { x.beginPath(); x.roundRect(a, b, w, h, r); }
+
+/* decorative QR-like pattern (not scannable) */
+function drawFakeQR(x, ox, oy, size, seed = 7) {
+  const n = 25, c = size / n; let s = seed * 9301 + 49297;
+  const rnd = () => (s = (s * 9301 + 49297) % 233280) / 233280;
+  x.fillStyle = '#17090c';
+  const finder = (i, j) => (i < 8 && j < 8) || (i > n - 9 && j < 8) || (i < 8 && j > n - 9);
+  for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) if (!finder(i, j) && rnd() > .52) x.fillRect(ox + i * c, oy + j * c, c + .5, c + .5);
+  for (const [i, j] of [[0, 0], [n - 7, 0], [0, n - 7]]) {
+    x.fillRect(ox + i * c, oy + j * c, 7 * c, 7 * c); x.fillStyle = '#fff'; x.fillRect(ox + (i + 1) * c, oy + (j + 1) * c, 5 * c, 5 * c);
+    x.fillStyle = '#17090c'; x.fillRect(ox + (i + 2) * c, oy + (j + 2) * c, 3 * c, 3 * c);
+  }
+}
+
+/* kiosk touchscreen content */
+function paintScreen(x, W, H, key) {
+  const [type, a = '', b = ''] = key.split('|');
+  const g = x.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#2b070f'); g.addColorStop(1, '#0e0306'); x.fillStyle = g; x.fillRect(0, 0, W, H);
+  x.textAlign = 'center'; x.textBaseline = 'middle';
+  const text = (t, y, size, color = '#fff6e6', weight = 600) => { x.fillStyle = color; x.font = `${weight} ${size}px ${FONT}`; x.fillText(t, W / 2, y, W - 36); };
+  const button = (t, y, fill, color) => { x.fillStyle = fill; rr(x, 34, y, W - 68, 104, 22); x.fill(); text(t, y + 54, 36, color, 700); };
+  text('Lock n Go', 56, 36, SUN, 700);
+  const check = (y, col) => { x.strokeStyle = col; x.lineWidth = 14; x.lineCap = 'round'; x.lineJoin = 'round'; x.beginPath(); x.arc(W / 2, y, 76, 0, TAU); x.stroke(); x.beginPath(); x.moveTo(W / 2 - 34, y + 2); x.lineTo(W / 2 - 8, y + 28); x.lineTo(W / 2 + 38, y - 24); x.stroke(); };
+  if (type === 'home') { text('Selamat datang', 150, 38); text('Pilih layanan', 198, 26, '#d9b9bd', 500); button('Titip Barang', 262, SUN, '#3a0009'); button('Ambil Barang', 392, '#fff3dc', '#3a0009'); text('Siapkan QR dari web app', 560, 25, '#d9b9bd', 500); }
+  else if (type === 'scan') { text('Pindai QR Anda', 140, 40); x.strokeStyle = '#4db4ff'; x.lineWidth = 10; for (const [px, py, sx, sy] of [[80, 220, 1, 1], [320, 220, -1, 1], [80, 460, 1, -1], [320, 460, -1, -1]]) { x.beginPath(); x.moveTo(px, py + 54 * sy); x.lineTo(px, py); x.lineTo(px + 54 * sx, py); x.stroke(); } text('Arahkan ke pembaca', 520, 27, '#bfe2ff', 500); text('atau masukkan kode akses', 558, 24, '#d9b9bd', 500); }
+  else if (type === 'ok') { check(230, '#4db4ff'); text('QR terverifikasi', 370, 40); text(a, 440, 48, SUN, 800); text(b, 510, 27, '#d9b9bd', 500); }
+  else if (type === 'done') { check(230, '#fff6e6'); text(a, 380, 48); text(b, 450, 30, '#d9b9bd', 500); }
+  else if (type === 'msg') { text(a, 250, 46, '#fff6e6', 700); text(b, 330, 28, '#d9b9bd', 500); }
+  else if (type === 'lock') { check(230, SUN); text(a, 370, 42); text('Pintu terkunci', 428, 28, '#d9b9bd', 500); text(b, 505, 34, SUN, 700); }
+  else if (type === 'choose') { text(a, 145, 38); text('Sisa waktu 7 menit', 196, 27, '#d9b9bd', 500); button('Finish', 262, SUN, '#3a0009'); button('Pickup', 392, '#fff3dc', '#3a0009'); }
+}
+
+function buildLocker(R) {
+  const mats = {
+    sun: Mat(SUN, { metal: .22, rough: .46 }), sunDeep: Mat('#d99a22', { metal: .3, rough: .5 }),
+    wine: Mat(WINE, { metal: .35, rough: .42 }), wineDeep: Mat('#520310', { metal: .35, rough: .5 }),
+    inner: Mat('#9a938d', { metal: .65, rough: .46 }), steel: Mat('#d4d2cf', { metal: .9, rough: .26 }),
+    dark: Mat('#17151a', { metal: .5, rough: .35 }), black: Mat('#09080a', { metal: .2, rough: .6 }),
+    pcb: Mat('#0e5a49', { metal: .3, rough: .45 }), gold: Mat('#e2b755', { metal: .9, rough: .3 }),
+    wireP: Mat('#ff8a2a', { rough: .5, emis: [.12, .03, 0] }), wireD: Mat('#2f8cff', { rough: .5, emis: [0, .04, .16] }),
+    lens: Mat('#0a1018', { metal: .8, rough: .08 }), pack: Mat('#2c3e58', { metal: .05, rough: .85 }), packDark: Mat('#182436', { metal: .05, rough: .9 }),
+    case: Mat('#c9ccd1', { metal: .75, rough: .35 }), zip: Mat(SUN, { metal: .6, rough: .4 })
+  };
+  const M = (geo, mat, p = [0, 0, 0], o = {}) => new Node({ mesh: geo, mat, p, ...o });
+  const box = (w, h, d, mat, p, o) => M(boxGeo(w, h, d), mat, p, o);
+  const rbox = (w, h, d, r, mat, p, o) => M(rboxGeo(w, h, d, r), mat, p, o);
+
+  const root = new Node(), cabinet = new Node(), kiosk = new Node(), doorsG = new Node(), wiring = new Node();
+  root.add(cabinet, kiosk, doorsG, wiring);
+
+  /* --- cabinet shell, shelves, dividers --- */
+  const bankW = 3 * DOOR_W, H = TOP - BASE;
+  for (const side of [-1, 1]) {
+    const cx = side * (KIOSK_W / 2 + bankW / 2);
+    cabinet.add(box(bankW + .03, H + .03, .018, mats.inner, [cx, BASE + H / 2, -FRONT + .009]));
+    cabinet.add(box(bankW + .05, .035, DEPTH - .004, mats.sun, [cx, TOP + .018, -.002]));
+    cabinet.add(box(bankW + .05, .03, DEPTH - .004, mats.sunDeep, [cx, BASE - .012, -.002]));
+    cabinet.add(box(bankW - .02, BASE - .03, DEPTH - .08, mats.black, [cx, (BASE - .03) / 2, -.03]));
+    for (let i = 0; i <= 3; i++) {
+      const x = side * (KIOSK_W / 2 + i * DOOR_W) + (i === 0 ? side * .006 : 0), outer = i === 3;
+      cabinet.add(box(outer ? .028 : .012, H, DEPTH - .035, outer ? mats.sun : mats.inner, [x + (outer ? side * .008 : 0), BASE + H / 2, -.017]));
+      cabinet.add(box(outer ? .034 : .026, H + .03, .016, mats.sunDeep, [x + (outer ? side * .006 : 0), BASE + H / 2, FRONT - .027]));
+    }
+    for (const y of [BASE + L_H, BASE + L_H + M_H, BASE + L_H + 2 * M_H]) {
+      cabinet.add(box(bankW, .012, DEPTH - .035, mats.inner, [cx, y, -.017]));
+      cabinet.add(box(bankW, .026, .014, mats.sunDeep, [cx, y, FRONT - .028]));
+    }
+  }
+
+  /* --- doors --- */
+  const doors = [];
+  for (let i = 0; i < 24; i++) {
+    const row = Math.floor(i / 6), col = i % 6, size = row === 3 ? 'L' : 'M', h = size === 'L' ? L_H : M_H, w = DOOR_W;
+    const cx = colX(col), cy = ROW_Y[row], num = String(i + 1).padStart(2, '0'), lw = w - .022, lh = h - .022;
+    const slot = [cx, cy, FRONT - .011];
+    const carrier = doorsG.add(new Node({ p: [...slot] }));
+    const hinge = carrier.add(new Node({ p: [-lw / 2, 0, 0] }));
+    const leaf = hinge.add(new Node({ p: [lw / 2, 0, 0] }));
+    const panel = leaf.add(rbox(lw, lh, .022, .028, mats.sun));
+    const tex = R.texture(canvas2d(128, 80, x => { x.fillStyle = '#8d2430'; x.font = `500 54px ${FONT}`; x.textAlign = 'right'; x.textBaseline = 'middle'; x.fillText(num, 120, 42); }));
+    const label = leaf.add(M(quadGeo(.112, .07), Mat('#ffffff', { tex, transparent: true, rough: .7, metal: 0 }), [lw / 2 - .082, lh / 2 - .062, .0128], { cast: false }));
+    /* inner face with lock, magnet and hinges */
+    const back = leaf.add(new Node());
+    back.add(box(lw - .05, lh - .05, .004, mats.inner, [0, 0, -.0135]));
+    const ly = size === 'L' ? .05 : -.02;
+    const ledMat = Mat('#220204', { unlit: true });
+    const lockG = back.add(new Node({ p: [lw / 2 - .052, ly, -.032] }));
+    lockG.add(rbox(.066, .13, .034, .012, mats.dark));
+    lockG.add(box(.012, .026, .004, ledMat, [-.014, .038, -.019], { cast: false }));
+    lockG.add(M(cylGeo(.014, .008, 16), mats.steel, [-.008, -.03, -.019], { r: [Math.PI / 2, 0, 0] }));
+    const bolt = lockG.add(box(.05, .024, .018, mats.steel, [.03, 0, 0]));
+    back.add(box(.02, .052, .018, mats.steel, [lw / 2 - .025, lh / 2 - .06, -.024]));
+    for (const s of [-1, 1]) carrier.add(M(cylGeo(.007, .06, 10), mats.steel, [-lw / 2 - .001, s * (lh / 2 - .07), -.006]));
+    /* things fixed to the compartment */
+    const interior = cabinet.add(new Node({ p: [cx, cy, 0] }));
+    const floor = -h / 2 + .012;
+    interior.add(box(w - .08, .008, DEPTH - .11, mats.steel, [0, floor + .016, -.025]));
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) interior.add(box(.05, .012, .05, mats.dark, [sx * (w / 2 - .09), floor + .007, -.025 + sz * .14]));
+    interior.add(box(.02, .052, .026, mats.dark, [w / 2 - .02, h / 2 - .06, FRONT - .065]));
+    interior.add(box(.01, .075, .04, mats.steel, [w / 2 - .012, ly, FRONT - .05]));
+    const ledStrip = interior.add(box(w - .14, .006, .012, Mat('#fff1d0', { unlit: true }), [0, h / 2 - .014, FRONT - .09], { cast: false }));
+    /* website-only digital marker around the slot */
+    const markMat = Mat('#35e08a', { unlit: true, transparent: true });
+    const mark = root.add(new Node({ p: [cx, cy, FRONT + .012], alpha: 0 }));
+    for (const s of [-1, 1]) { mark.add(box(w - .02, .014, .004, markMat, [0, s * (h / 2 - .012), 0], { cast: false })); mark.add(box(.014, h - .038, .004, markMat, [s * (w / 2 - .017), 0, 0], { cast: false })); }
+    mark.add(M(quadGeo(w - .05, h - .05), Mat([1, 1, 1], { unlit: true, transparent: true, opacity: .16 }), [0, 0, 0], { cast: false }));
+    doors.push({ i, num, row, col, size, w, h, cx, cy, lw, lh, slot, carrier, hinge, leaf, panel, label, back, lockG, bolt, ledMat, interior, ledStrip, mark, markMat, u: 0 });
+  }
+
+  /* --- kiosk --- */
+  const kTop = TOP + .06, kW = KIOSK_W - .02;
+  const shell = kiosk.add(new Node());
+  shell.add(box(kW, kTop - .03, .018, mats.wineDeep, [0, (kTop + .03) / 2, -FRONT + .012]));
+  for (const s of [-1, 1]) shell.add(box(.025, kTop - .03, DEPTH + .015, mats.wine, [s * (kW / 2 - .012), (kTop + .03) / 2, .006]));
+  shell.add(box(kW, .035, DEPTH + .015, mats.wine, [0, kTop, .006]));
+  shell.add(box(kW, .035, DEPTH, mats.wineDeep, [0, .05, 0]));
+  shell.add(box(kW - .06, .035, DEPTH - .08, mats.black, [0, .018, -.03]));
+  shell.add(box(kW - .05, .02, DEPTH - .06, mats.wineDeep, [0, .99, -.02]));
+  shell.add(rbox(kW - .05, kTop - 1.0, .03, .012, mats.wine, [0, (kTop + 1.0) / 2 - .008, FRONT - .002]));
+  const logoTex = R.texture(canvas2d(512, 128, x => { x.fillStyle = '#fff4e4'; x.font = `500 88px ${FONT}`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('Lock n Go', 256, 68, 500); }));
+  const logo = kiosk.add(M(quadGeo(.5, .125), Mat('#ffffff', { tex: logoTex, transparent: true, unlit: true }), [0, 2.14, FRONT + .016], { cast: false }));
+  /* screen */
+  const screenG = kiosk.add(new Node({ p: [0, 1.56, FRONT + .022], solid: true }));
+  screenG.add(rbox(.47, .71, .022, .02, mats.wineDeep, [0, 0, -.006]));
+  screenG.add(rbox(.43, .665, .016, .014, mats.black, [0, 0, .004]));
+  const scrCanvas = canvas2d(400, 620, (x, w, h) => paintScreen(x, w, h, 'home'));
+  const scrMat = Mat('#ffffff', { tex: R.texture(scrCanvas), unlit: true });
+  screenG.add(M(quadGeo(.4, .62), scrMat, [0, 0, .0135], { cast: false }));
+  let scrKey = 'home';
+  const setScreen = (key, force) => { if (key === scrKey && !force) return; scrKey = key; paintScreen(scrCanvas.getContext('2d'), 400, 620, key); R.texture(scrCanvas, scrMat.tex); };
+  /* slot + scanner */
+  const slotG = kiosk.add(new Node({ p: [-.1, SCAN_POS[1], FRONT + .02] }));
+  slotG.add(rbox(.2, .07, .018, .012, mats.dark)); slotG.add(box(.15, .012, .006, mats.black, [0, 0, .011]));
+  const scanner = kiosk.add(new Node({ p: [SCAN_POS[0], SCAN_POS[1], FRONT + .022], solid: true }));
+  scanner.add(rbox(.135, .14, .028, .016, mats.dark));
+  const winTex = R.texture(canvas2d(128, 128, x => { x.fillStyle = '#fff'; x.fillRect(0, 0, 128, 128); drawFakeQR(x, 30, 30, 68, 3); }));
+  const winMat = Mat('#ff5a4d', { tex: winTex, unlit: true });
+  scanner.add(M(quadGeo(.095, .095), winMat, [0, -.004, .0155], { cast: false }));
+  /* lower service door */
+  const kd = shell.add(new Node({ p: [-(kW - .06) / 2, .53, FRONT - .006] }));
+  const kdLeaf = kd.add(new Node({ p: [(kW - .06) / 2, 0, 0] }));
+  kdLeaf.add(rbox(kW - .06, .87, .026, .014, mats.wine));
+  kdLeaf.add(rbox(.034, .13, .014, .015, mats.black, [.24, 0, .016]));
+  kdLeaf.add(box(.012, .09, .008, mats.steel, [.24, 0, .024]));
+  /* CCTV lens above the logo */
+  const cctv = kiosk.add(new Node({ p: [0, 2.275, FRONT + .016], solid: true }));
+  cctv.add(M(cylGeo(.032, .02, 24), mats.dark, [0, 0, 0], { r: [Math.PI / 2, 0, 0] }));
+  cctv.add(M(cylGeo(.017, .014, 20), mats.lens, [0, 0, .012], { r: [Math.PI / 2, 0, 0] }));
+  cctv.add(box(.006, .006, .002, Mat('#63b9ff', { unlit: true }), [.006, .006, .0205], { cast: false }));
+  /* main control board */
+  const board = kiosk.add(new Node({ p: [0, .66, -.12], solid: true }));
+  board.add(rbox(.36, .28, .012, .014, mats.pcb));
+  board.add(box(.09, .09, .022, mats.dark, [0, .01, .016])); board.add(box(.05, .05, .004, mats.steel, [0, .01, .029]));
+  for (let k = -4; k <= 4; k++) { for (const s of [-1, 1]) { board.add(box(.004, .018, .004, mats.gold, [k * .01, .01 + s * .054, .009])); board.add(box(.018, .004, .004, mats.gold, [s * .054, .01 + k * .01, .009])); } }
+  for (let k = 0; k < 8; k++) board.add(box(.028, .022, .018, mats.black, [-.14 + k * .04, -.112, .014]));
+  board.add(box(.1, .045, .018, mats.steel, [.095, .098, .014])); board.add(box(.06, .05, .03, mats.dark, [-.12, .09, .02]));
+  for (let k = 0; k < 3; k++) board.add(M(cylGeo(.012, .035, 12), mats.steel, [-.13 + k * .03, -.045, .022], { r: [Math.PI / 2, 0, 0] }));
+  /* power supply */
+  const psu = kiosk.add(new Node({ p: [0, .27, -.08], solid: true }));
+  psu.add(rbox(.34, .2, .13, .012, mats.steel));
+  for (let k = 0; k < 9; k++) psu.add(box(.012, .12, .004, mats.black, [-.11 + k * .022, .012, .067]));
+  psu.add(box(.2, .028, .02, mats.dark, [.02, -.082, .07])); for (let k = 0; k < 6; k++) psu.add(box(.012, .012, .008, mats.gold, [-.06 + k * .032, -.082, .082]));
+
+  /* --- wiring: trunk behind the compartments --- */
+  const z = -FRONT + .035;
+  const tube = (path, mat, r = .006) => wiring.add(M(tubeGeo(path, r), mat, [0, 0, 0], { cast: false }));
+  tube([[0, .35, -.1], [-.05, .45, -.17], [-.04, .55, -.14]], mats.wireP, .009);
+  tube([[.07, .8, -.12], [.12, 1.1, z], [.13, 1.09, FRONT - .02]], mats.wireD);
+  tube([[-.05, .8, -.12], [-.06, 1.3, z], [0, 1.56, FRONT - .04]], mats.wireD, .008);
+  tube([[-.1, .8, -.13], [-.22, 1.5, z], [-.2, 2.27, z], [0, 2.275, FRONT - .02]], mats.wireD);
+  for (const side of [-1, 1]) {
+    const edge = side * (KIOSK_W / 2 - .06), far = side * (KIOSK_W / 2 + 2.72 * DOOR_W);
+    [ROW_Y[0], ROW_Y[1], ROW_Y[2], ROW_Y[3]].forEach((y, r) => {
+      const yy = y + (r === 3 ? .1 : .06);
+      tube([[side * .12, .7, -.14], [edge, .72, z], [edge, yy, z], [far, yy, z]], mats.wireD);
+      tube([[side * .1, .32, -.1], [edge - side * .03, .34, z], [edge - side * .03, yy - .03, z], [far, yy - .03, z]], mats.wireP);
+      for (let c = 0; c < 3; c++) { const x = colX(side < 0 ? 2 - c : 3 + c) + DOOR_W * .43; tube([[x, yy, z], [x, yy - .06, z + .02], [x, yy - .06, FRONT - .09]], mats.wireD, .004); }
+    });
+  }
+
+  /* --- stored items --- */
+  const backpack = new Node({ visible: false });
+  backpack.add(rbox(.27, .27, .17, .08, mats.pack)); backpack.add(rbox(.2, .12, .05, .035, mats.packDark, [0, -.055, .095]));
+  backpack.add(box(.18, .008, .006, mats.zip, [0, .008, .121])); backpack.add(box(.2, .008, .006, mats.zip, [0, .083, .088]));
+  backpack.add(M(tubeGeo([[-.05, .13, 0], [-.04, .163, 0], [.04, .163, 0], [.05, .13, 0]], .01), mats.packDark));
+  const suitcase = new Node({ visible: false });
+  suitcase.add(rbox(.36, .6, .22, .06, mats.case)); for (let k = -2; k <= 2; k++) suitcase.add(box(.012, .5, .008, mats.steel, [k * .062, 0, .113]));
+  suitcase.add(M(tubeGeo([[-.07, .3, 0], [-.07, .355, 0], [.07, .355, 0], [.07, .3, 0]], .012), mats.dark));
+  for (const s of [-1, 1]) suitcase.add(M(cylGeo(.028, .04, 14), mats.dark, [s * .13, -.325, 0], { r: [0, 0, Math.PI / 2] }));
+  root.add(backpack, suitcase);
+
+  /* --- QR card + scanner beam --- */
+  const card = root.add(new Node({ visible: false }));
+  card.add(rbox(.17, .25, .01, .018, mats.dark));
+  const cardTex = R.texture(canvas2d(256, 376, x => { x.fillStyle = '#fff'; x.fillRect(0, 0, 256, 376); x.fillStyle = WINE; x.fillRect(0, 0, 256, 70); x.fillStyle = SUN; x.font = `700 34px ${FONT}`; x.textAlign = 'center'; x.fillText('Lock n Go', 128, 47); drawFakeQR(x, 28, 100, 200, 11); x.fillStyle = '#5b4a4d'; x.font = `600 24px ${FONT}`; x.fillText('QR contoh', 128, 346); }));
+  const cardMat = Mat('#ffffff', { tex: cardTex, unlit: true });
+  card.add(M(quadGeo(.154, .226), cardMat, [0, 0, .0062], { cast: false }));
+  card.add(M(quadGeo(.154, .226), cardMat, [0, 0, -.0062], { r: [0, Math.PI, 0], cast: false }));
+  const beamTex = R.texture(canvas2d(8, 128, x => { const g = x.createLinearGradient(0, 128, 0, 0); g.addColorStop(0, 'rgba(255,255,255,.9)'); g.addColorStop(1, 'rgba(255,255,255,.12)'); x.fillStyle = g; x.fillRect(0, 0, 8, 128); }));
+  const beam = root.add(M(beamGeo(.09, .09, .22, .28, 1), Mat('#2a8fff', { tex: beamTex, unlit: true, additive: true, transparent: true, opacity: .8 }), [SCAN_POS[0], SCAN_POS[1], FRONT + .04], { visible: false, cast: false }));
+  const scanLine = root.add(box(.2, .006, .006, Mat('#8fd0ff', { unlit: true, additive: true, transparent: true }), [0, 0, 0], { visible: false, cast: false }));
+  const rings = [0, 1, 2].map(() => {
+    const m = Mat('#4db4ff', { unlit: true, additive: true, transparent: true }), n = root.add(new Node({ visible: false }));
+    for (const s of [-1, 1]) { n.add(box(.16, .005, .002, m, [0, s * .08, 0], { cast: false })); n.add(box(.005, .155, .002, m, [s * .08, 0, 0], { cast: false })); }
+    return n;
+  });
+
+  /* --- enlarged components used only by the anatomy view --- */
+  const hero = {};
+  const lockH = hero.lock = root.add(new Node({ solid: true, visible: false }));
+  lockH.add(rbox(.045, .22, .05, .012, mats.steel, [.07, 0, .012])); lockH.add(box(.15, .19, .014, mats.pcb, [-.02, 0, 0]));
+  hero.gears = [[-.04, .045, .042], [.022, .005, .028], [-.045, -.045, .026]].map(([x, y, r]) => { const g = lockH.add(new Node({ p: [x, y, .02] })); g.add(M(cylGeo(r, .012, 24), mats.gold, [0, 0, 0], { r: [Math.PI / 2, 0, 0] })); for (let k = 0; k < 10; k++) { const a = k / 10 * TAU; g.add(box(.012, .007, .012, mats.gold, [Math.cos(a) * r, Math.sin(a) * r, 0], { r: [0, 0, a] })); } g.add(M(cylGeo(.007, .016, 12), mats.dark, [0, 0, .004], { r: [Math.PI / 2, 0, 0] })); return g; });
+  hero.bolt = lockH.add(box(.075, .036, .026, mats.steel, [.12, -.03, .012])); lockH.add(rbox(.06, .05, .045, .008, mats.dark, [.02, -.06, .025]));
+  const sensorH = hero.sensor = root.add(new Node({ solid: true, visible: false }));
+  for (const s of [-1, 1]) { sensorH.add(rbox(.048, .13, .042, .01, s < 0 ? mats.dark : mats.steel, [s * .045, 0, 0])); sensorH.add(box(.012, .012, .004, Mat(s < 0 ? '#58b8ff' : '#ffae42', { unlit: true }), [s * .045, .038, .023])); }
+  const loadH = hero.load = root.add(new Node({ solid: true, visible: false }));
+  loadH.add(box(.42, .014, .3, Mat('#9fc8e8', { metal: .6, rough: .25, opacity: .55, transparent: true }), [0, .03, 0]));
+  loadH.add(box(.4, .01, .28, mats.dark, [0, -.025, 0]));
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) { loadH.add(box(.075, .028, .065, mats.steel, [sx * .14, 0, sz * .085])); loadH.add(box(.03, .008, .028, mats.gold, [sx * .14, .018, sz * .085])); }
+  loadH.add(M(tubeGeo([[-.14, 0, -.085], [.14, 0, -.085], [.14, 0, .085], [-.14, 0, .085], [-.14, 0, -.085]], .004), mats.wireP));
+
+  const ground = new Node({ mesh: quadGeo(12, 7), r: [-Math.PI / 2, 0, 0], p: [0, 0, 0] });
+  return { root, cabinet, kiosk, shell, doorsG, wiring, doors, kd, kdLeaf, logo, screenG, setScreen, get screenKey() { return scrKey; }, scanner, winMat, slotG, cctv, board, psu, backpack, suitcase, card, beam, scanLine, rings, hero, ground };
+}
+
+/* Door mechanics: u 0..0.2 releases the bolt, u 0.2..1 swings the leaf on its hinge to 90°. */
+function setDoor(d, u) {
+  d.u = u;
+  const release = smooth(0, .2, u), swing = ease(ramp(.2, 1, u));
+  d.hinge.r[1] = -swing * Math.PI / 2;
+  d.bolt.p[0] = lerp(.045, .012, release);
+  d.ledMat.color = release > .5 ? lin('#ffb12e') : lin('#ff2330');
+}
+const doorAngle = u => Math.round(ease(ramp(.2, 1, u)) * 90);
+
+/* ===== Scroll-driven story ===== */
+(function () {
+const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
+const setText = (el, t) => { if (el.textContent !== t) el.textContent = t; };
+const rupiah = n => 'Rp' + n.toLocaleString('id-ID');
+const RATE = { M: { 1: 15000, 3: 35000, 6: 55000, 12: 80000, 24: 120000 }, L: { 1: 25000, 3: 50000, 6: 75000, 12: 110000, 24: 150000 } };
+const SIZE_NAME = { M: 'Medium', L: 'Large' }, SIZE_CM = { M: '55 × 50 × 45 cm', L: '55 × 50 × 90 cm' };
+const lateFee = min => Math.ceil(Math.min(min, 1440) / 5) * 5000;
+const OCCUPIED = new Set([1, 4, 10, 12, 14, 15, 17, 19, 22]); /* demo data: 7 Medium, 2 Large */
+const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/* ---------- tariff sheet (works without 3D) ---------- */
+$('#rates').innerHTML = ['M', 'L'].map(s => `<tr><td>${SIZE_NAME[s]} (${s})</td>${[1, 3, 6, 12, 24].map(h => `<td>${rupiah(RATE[s][h])}</td>`).join('')}</tr>`).join('');
+const late = $('#late');
+const showLate = () => { const m = +late.value, h = Math.floor(m / 60), r = m % 60; setText($('#late-t'), m < 60 ? `${m} menit` : `${h} jam${r ? ` ${r} menit` : ''}`); setText($('#late-fee'), rupiah(lateFee(m))); };
+late.addEventListener('input', showLate); showLate();
+
+/* ---------- flow choices ---------- */
+const choice = { size: 'M', dur: 3 };
+function showChoice() {
+  $$('[data-size]').forEach(b => b.setAttribute('aria-pressed', b.dataset.size === choice.size));
+  $$('[data-dur]').forEach(b => b.setAttribute('aria-pressed', +b.dataset.dur === choice.dur));
+  $$('.js-price').forEach(e => setText(e, rupiah(RATE[choice.size][choice.dur])));
+  $$('.js-pick').forEach(e => setText(e, `${SIZE_NAME[choice.size]}, ${choice.dur} jam`));
+}
+$$('[data-size]').forEach(b => b.addEventListener('click', () => { choice.size = b.dataset.size; showChoice(); }));
+$$('[data-dur]').forEach(b => b.addEventListener('click', () => { choice.dur = +b.dataset.dur; showChoice(); }));
+showChoice();
+for (const [id, seed] of [['qr-pay', 21], ['qr-key', 11]]) { const x = $('#' + id).getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, 150, 150); drawFakeQR(x, 0, 0, 150, seed); }
+
+/* ---------- opening logo (works even without WebGL) ---------- */
+const logoDoor = createLogoDoor($('#opening'), reduced);
+$$('.brand, .big').forEach(e => e.innerHTML = logoSVG());
+logoDoor.update(0, 0, $('#logo-sub'));
+
+/* ---------- navigation ---------- */
+const tracks = {}; ['hero', 'scan', 'flow', 'anatomy', 'time', 'pick'].forEach(k => tracks[k] = $('#s-' + k));
+const landing = { hero: 0, scan: .1, flow: .1, anatomy: .075, time: .08, pick: .14 };
+$$('[data-go]').forEach(b => b.addEventListener('click', () => {
+  const k = b.dataset.go, el = k === 'tarif' ? $('#tarif') : tracks[k];
+  if (k === 'hero') logoDoor.reset();
+  const y = el.offsetTop + (k === 'tarif' ? 0 : el.offsetHeight * landing[k]);
+  scrollTo({ top: y, behavior: reduced ? 'auto' : 'smooth' });
+}));
+
+function boot() {
+const canvas = $('#gl');
+let R, W3;
+try { R = new Renderer(canvas, innerWidth < 820); W3 = buildLocker(R); }
+catch (err) {
+  console.error(err); $('#nogl').hidden = false; canvas.hidden = true;
+  let then = performance.now();
+  const flat = now => { const el = tracks.hero, p = clamp(scrollY / el.offsetHeight); logoDoor.update(p, Math.min(.1, (now - then) / 1000), $('#logo-sub')); then = now; $('#ov-hero').hidden = p >= .98; requestAnimationFrame(flat); };
+  requestAnimationFrame(flat); return;
+}
+const { doors, hero } = W3;
+let W = 0, H = 0, mobile = false, time = 0, camNow = null, cam = null;
+const mouse = { x: 0, y: 0, sx: 0, sy: 0 };
+
+function resize() {
+  W = canvas.clientWidth; H = canvas.clientHeight; mobile = W < 820 || W / H < .9;
+  const dpr = Math.min(devicePixelRatio || 1, mobile ? 1.7 : 2);
+  canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
+  $('#wires').setAttribute('viewBox', `0 0 ${W} ${H}`); camNow = null;
+}
+addEventListener('resize', resize); resize();
+
+/* ---------- camera ---------- */
+const C = (t, w, h, yaw, pitch, rect) => ({ t, w, h, yaw, pitch, rect });
+const mixCam = (a, b, k) => C(mix3(a.t, b.t, k), lerp(a.w, b.w, k), lerp(a.h, b.h, k), lerp(a.yaw, b.yaw, k), lerp(a.pitch, b.pitch, k), a.rect.map((v, i) => lerp(v, b.rect[i], k)));
+const rects = (desk, mob, low) => mobile ? mob : H <= 540 && low ? low : desk;
+function makeCamera(s) {
+  const fov = 28 * Math.PI / 180, tn = Math.tan(fov / 2), asp = W / H, [rx, ry, rw, rh] = s.rect;
+  const d = Math.max(s.w / (2 * tn * asp * rw), s.h / (2 * tn * rh));
+  const dir = [Math.sin(s.yaw) * Math.cos(s.pitch), Math.sin(s.pitch), Math.cos(s.yaw) * Math.cos(s.pitch)];
+  const pos = add(s.t, mulS(dir, d));
+  const view = M4.lookAt(pos, s.t, [0, 1, 0]);
+  const proj = M4.perspective(fov, asp, Math.max(.03, d * .08), d + 30, (rx + rw / 2) * 2 - 1, 1 - (ry + rh / 2) * 2);
+  const vp = M4.mul(new Float32Array(16), proj, view);
+  const f = norm(mulS(dir, -1)), right = norm(cross(f, [0, 1, 0])), up = cross(right, f);
+  return {
+    pos, vp, d,
+    project(p) { const w = vp[3] * p[0] + vp[7] * p[1] + vp[11] * p[2] + vp[15], q = M4.point(vp, p); return [(q[0] / w + 1) / 2 * W, (1 - q[1] / w) / 2 * H]; },
+    ray(px, py) { const nx = px / W * 2 - 1 - proj[8] * -1, ny = 1 - py / H * 2 - proj[9] * -1; return norm(add(f, add(mulS(right, nx * tn * asp), mulS(up, ny * tn)))); },
+    onPlane(px, py, z) { const r = this.ray(px, py), k = (z - pos[2]) / r[2]; return add(pos, mulS(r, k)); }
+  };
+}
+
+/* ---------- shared helpers ---------- */
+const setGlow = (n, v) => { n.emis = v && n.mat ? add(n.mat.emis, v) : null; n.children.forEach(c => setGlow(c, v)); };
+const STATUS_COL = { available: '#0e9a52', reserved: '#2f9bff', occupied: '#ff2f48', completed: '#ffffff', pick: '#780115' };
+function mark(d, status, a) { d.mark.alpha = a; d.markMat.color = lin(STATUS_COL[status]); d.mark.children[4].mat.color = d.markMat.color; }
+function reset() {
+  for (const d of doors) {
+    setDoor(d, 0); d.carrier.p = [...d.slot]; d.carrier.r = [0, 0, 0]; d.carrier.s = 1; d.carrier.alpha = 1; d.carrier.ghost = 0; d.mark.alpha = 0; setGlow(d.carrier, null); d.force = false;
+  }
+  for (const n of [W3.cabinet, W3.kiosk, W3.doorsG, W3.wiring]) { n.p = [0, 0, 0]; n.alpha = 1; n.ghost = 0; }
+  W3.shell.ghost = 0; W3.logo.alpha = 1; W3.slotG.alpha = 1;
+  W3.kd.r = [0, 0, 0]; W3.kd.alpha = 1; W3.screenG.p = [0, 1.56, FRONT + .022]; W3.scanner.p = [SCAN_POS[0], SCAN_POS[1], FRONT + .022]; W3.slotG.p = [-.1, SCAN_POS[1], FRONT + .02];
+  W3.board.p = [0, .66, -.12]; W3.psu.p = [0, .27, -.08]; W3.cctv.p = [0, 2.275, FRONT + .016];
+  [W3.screenG, W3.scanner, W3.board, W3.psu, W3.cctv].forEach(n => setGlow(n, null));
+  for (const n of [W3.backpack, W3.suitcase]) { n.visible = false; n.alpha = 1; n.s = 1; n.r = [0, 0, 0]; }
+  W3.card.visible = false; W3.card.alpha = 1; W3.beam.visible = false; W3.scanLine.visible = false; W3.rings.forEach(r => r.visible = false);
+  Object.values(hero).forEach(v => { if (v instanceof Node) { v.visible = false; setGlow(v, null); } });
+  W3.winMat.color = lin('#ff5a4d'); R.pointCol = [0, 0, 0]; W3.ground.alpha = 1;
+}
+const itemHome = (d) => d.size === 'L' ? [d.cx, d.cy - d.h / 2 + .38, -.03] : [d.cx - .02, d.cy - d.h / 2 + .175, -.03];
+function putItem(d, k, alpha = 1) { /* k: 0 outside in front, 1 stored */
+  const n = d.size === 'L' ? W3.suitcase : W3.backpack, home = itemHome(d), out = [d.cx + .12, home[1] + .05, 1.05], e = ease(clamp(k));
+  n.visible = alpha > .01; n.alpha = alpha; n.p = mix3(out, home, e); n.p[1] += Math.sin(e * Math.PI) * .05; n.r = [0, (1 - e) * .5, 0];
+}
+/* QR card approaching the scanner; k 0..1 approach, scan 0..1 detection strength */
+function scanFx(k, scan, alpha = 1) {
+  const card = W3.card, e = ease(clamp(k));
+  card.visible = alpha > .01 && k > 0; card.alpha = alpha * smooth(0, .15, k);
+  card.p = [lerp(.95, SCAN_POS[0] + .035, e), lerp(.72, SCAN_POS[1] - .01, e) + Math.sin(time * 2) * .008 * (1 - e), lerp(1.35, FRONT + .27, e)];
+  card.r = [lerp(.25, 0, e), lerp(-.35, .28, e), lerp(-.3, 0, e)];
+  if (scan > .01) {
+    const pulse = reduced ? 1 : .82 + .18 * Math.sin(time * 14);
+    W3.beam.visible = true; W3.beam.s = [1, 1, .21]; W3.beam.alpha = scan * pulse;
+    W3.scanLine.visible = true; W3.scanLine.alpha = scan; W3.scanLine.p = [card.p[0], card.p[1] + Math.sin(time * 6) * .105, card.p[2] + .02];
+    W3.rings.forEach((r, i) => { const q = (time * .9 + i / 3) % 1; r.visible = true; r.p = [SCAN_POS[0], SCAN_POS[1], FRONT + .05 + q * .02]; r.s = .75 + q * 1.5; r.alpha = scan * (1 - q); });
+    W3.winMat.color = mix3(lin('#ff5a4d'), lin('#59b6ff'), clamp(scan * 1.5));
+    R.pointPos = [SCAN_POS[0], SCAN_POS[1], FRONT + .17]; R.pointCol = mulS([.12, .5, 1.6], scan * pulse);
+  }
+}
+
+/* ---------- 1. the N door opens into the product ---------- */
+const subEl = $('#logo-sub'), topBar = $('#top');
+const D7 = doors[6];
+const heroScene = {
+  cam(p) {
+    const k = smooth(.8, 1, p), away = 1 - ease(ramp(.3, .8, p));
+    const rect = mix3(rects([.08, .13, .84], [.03, .2, .94]), rects([.08, .09, .84], [.03, .13, .94], [.08, .12, .84]), k).concat(lerp(rects(.74, .52), rects(.62, .45, .56), k));
+    return C([0, 1.2, .25], 4.25 * (1 + away * .75), 2.55 * (1 + away * .75), -.3 * k + .22 * away, .02 + .08 * k + .07 * away, rect);
+  },
+  bg: p => ['#5a0a1a', '#12040a', p < .46 ? 'light' : 'dark'],
+  apply(p, dt) {
+    logoDoor.update(p, dt, subEl);
+    const end = smooth(.72, .84, p), he = $('#hero-end'); he.style.opacity = end; he.style.visibility = end < .05 ? 'hidden' : ''; he.style.transform = `translateY(${(1 - end) * 24}px)`;
+    /* beyond the doorway the locker puts itself together */
+    const part = (a, b) => ease(ramp(a, b, p));
+    const cab = part(.34, .55), kio = part(.4, .62);
+    W3.cabinet.alpha = cab; W3.cabinet.p = [0, 0, (1 - cab) * -1.6]; W3.wiring.alpha = 0;
+    W3.kiosk.alpha = kio; W3.kiosk.p = [0, (1 - kio) * 1.4, 0];
+    doors.forEach(d => {
+      const n = (d.i * 7) % 24, k = part(.4 + n * .007, .58 + n * .007);
+      d.carrier.alpha = k; d.carrier.p = [d.slot[0] * (1 + (1 - k) * .7), d.slot[1] + (d.slot[1] - 1.2) * (1 - k) * .8, d.slot[2] + (1 - k) * (1 + (d.i % 5) * .25)];
+      d.carrier.r = [0, (1 - k) * (d.col < 3 ? .9 : -.9), 0];
+    });
+    W3.ground.alpha = part(.46, .66);
+  }
+};
+
+/* ---------- 2. QR scan ---------- */
+const scanSteps = $$('#scan-steps li');
+const scanScene = {
+  cam(p) {
+    const r = rects([.33, .1, .65, .84], [.02, .09, .96, .52]);
+    const a = C([-.55, 1.3, .35], 2.7, 2.0, .5, .1, r), b = C([.18, 1.12, .4], 1.25, .95, .72, .08, r), c = C([-1.3, 1.45, .35], 2.0, 1.45, .62, .13, r), e = C([-.8, 1.33, .3], 3.0, 2.2, .38, .08, r);
+    let s = mixCam(a, b, ease(ramp(.14, .42, p))); s = mixCam(s, c, ease(ramp(.57, .72, p))); return mixCam(s, e, ease(ramp(.9, 1, p)));
+  },
+  bg: () => ['#3d0714', '#0f0308', 'dark'],
+  apply(p) {
+    const k = ramp(.12, .46, p), det = smooth(.47, .52, p) * (1 - smooth(.63, .68, p));
+    scanFx(k, det, 1 - smooth(.64, .7, p));
+    const u = ramp(.62, .78, p) * (1 - ramp(.88, .96, p)); setDoor(D7, u);
+    W3.setScreen(p < .12 ? 'home' : p < .5 ? 'scan' : p < .95 ? 'ok|Locker 07|Pintu terbuka otomatis' : 'lock|Locker 07|Sewa berjalan');
+    if (p > .5 && p < .9) W3.winMat.color = lin('#59b6ff');
+    const step = p < .47 ? 0 : p < .62 ? 1 : p < .655 ? 2 : p < .88 ? 3 : 4;
+    scanSteps.forEach((li, i) => { li.classList.toggle('on', i === step); li.classList.toggle('done', i < step); });
+    const open = u > .02;
+    setText($('#sc-lock'), u > .06 ? 'Terbuka' : 'Terkunci'); $('#sc-lock').className = u > .06 ? 'warm' : '';
+    setText($('#sc-door'), open ? 'Terbuka (0)' : 'Tertutup (1)'); setText($('#sc-angle'), doorAngle(u) + '°');
+  }
+};
+
+/* ---------- 3. split screen user flow ---------- */
+const flowTrack = $('#flow-track'), cards = $$('.card'), flowDots = $$('#flow-dots i'), otp = $$('#otp i');
+function flowPos(p) { const v = clamp((p - .07) / .87) * 5, i = Math.min(4, Math.floor(v)), f = v - i; return { s: i < 4 ? i + ease(ramp(.76, 1, f)) : 4, i, lp: [0, 1, 2, 3, 4].map(n => clamp((v - n) / .76)) }; }
+const flowScene = {
+  cam(p) {
+    const r = rects([.04, .1, .92, .4], [.02, .085, .96, .37], [.04, .13, .92, .25]), d = doors[choice.size === 'L' ? 18 : 6];
+    const list = [C([0, 1.48, .25], 1.3, 1.15, -.42, .05, r), C([0, 1.2, .25], 4.4, 2.5, .42, .1, r), C([0, 1.2, .25], 4.4, 2.5, -.55, .2, r), C([0, 1.45, .25], 2.0, 1.45, .3, .03, r), C([-.82, (1.09 + d.cy) / 2 + .08, .35], 2.55, 1.75, .56, .12, r)];
+    const { s } = flowPos(p), i = Math.min(3, Math.floor(s));
+    return mixCam(list[i], list[i + 1], clamp(s - i));
+  },
+  bg: () => ['#fff8ea', '#ecd5a8', 'light'],
+  apply(p) {
+    const { s, lp } = flowPos(p), cur = Math.round(s);
+    const cw = cards[0].offsetWidth, gap = cards[1].offsetLeft - cards[0].offsetLeft - cw;
+    flowTrack.style.transform = `translateX(${(W - cw) / 2 - s * (cw + gap)}px)`;
+    cards.forEach((c, i) => c.classList.toggle('on', i === cur)); flowDots.forEach((c, i) => c.classList.toggle('on', i === cur));
+    const code = '482916', n = Math.floor(ramp(.15, .8, lp[0]) * 6);
+    otp.forEach((e, i) => setText(e, i < n ? code[i] : ''));
+    setText($('#otp-msg'), n >= 6 ? '✓ Berhasil masuk' : 'Kode OTP dikirim ke nomor HP.');
+    setText($('#pay-state'), lp[3] > .55 ? '✓ Lunas, 1 slot dipesan' : 'Menunggu pembayaran'); $('#pay-state').classList.toggle('ok', lp[3] > .55);
+    const sz = choice.size, group = doors.filter(d => d.size === sz), free = group.filter(d => !OCCUPIED.has(d.i)), mine = doors[sz === 'L' ? 18 : 6];
+    const scanned = cur === 4 && lp[4] > .45;
+    setText($('#assign'), scanned ? `Locker ${mine.num} ditetapkan saat scan` : 'Nomor loker muncul saat scan');
+    let screen = 'home';
+    if (cur === 0) screen = n >= 6 ? 'msg|Akun siap|Lanjut di ponselmu' : 'msg|Login dulu|di web app ponselmu';
+    if (cur === 1) {
+      group.forEach(d => mark(d, 'pick', .55 + .3 * Math.sin(time * 4)));
+      const demo = doors[sz === 'L' ? 20 : 8], w = smooth(.4, 1, s) * (1 - smooth(1.05, 1.5, s));
+      if (w > 0) { setDoor(demo, w); demo.mark.alpha = 0; putItem(demo, 1, 1); }
+      screen = `msg|${SIZE_NAME[sz]}|${SIZE_CM[sz]}`;
+    }
+    if (cur === 2) { free.forEach((d, i) => mark(d, 'available', .25 + .65 * Math.pow(.5 + .5 * Math.sin(time * 4 - i * .55), 3))); screen = `msg|${choice.dur} jam|${rupiah(RATE[sz][choice.dur])}`; }
+    if (cur === 3) screen = lp[3] > .55 ? `msg|Pembayaran berhasil|1 slot ${SIZE_NAME[sz]} dipesan` : 'msg|Menunggu|pembayaran di ponsel';
+    if (cur === 3 && lp[3] > .55) free.forEach(d => mark(d, 'reserved', .4 + .35 * Math.sin(time * 4)));
+    if (cur === 4) {
+      const q = lp[4];
+      scanFx(ramp(.0, .4, q), smooth(.38, .46, q) * (1 - smooth(.6, .68, q)), 1 - smooth(.62, .72, q));
+      const u = ramp(.55, .95, q) * (1 - ramp(.955, .99, p)); setDoor(mine, u);
+      if (scanned) mark(mine, 'reserved', .9);
+      screen = scanned ? `ok|Locker ${mine.num}|Silakan masukkan barang` : 'scan';
+    }
+    W3.setScreen(screen);
+  }
+};
+
+/* ---------- 4. anatomy ---------- */
+const PARTS = [
+  { k: 'lock', name: 'Electronic Lock', text: 'Aktuator di sisi dalam pintu, sehingga sisi luar polos tanpa gagang. Kunci dilepas setelah QR divalidasi.', off: [70, -26] },
+  { k: 'sensor', name: 'Door Sensor', text: 'Sensor magnet yang membaca pintu terbuka (0) atau tertutup (1). Sewa baru berjalan setelah pintu tertutup dan terkunci.', off: [60, -34] },
+  { k: 'load', name: 'Load Cell', text: 'Sensor berat di dasar kompartemen. Memastikan barang benar-benar ada dan mendeteksi barang tertinggal.', off: [56, 52] },
+  { k: 'scanner', name: 'QR Code Scanner', text: 'Membaca QR pelanggan di kios. Jika sulit terbaca, pelanggan bisa memakai kode akses.', off: [8, 74] },
+  { k: 'screenG', name: 'Touchscreen Display', text: 'Layar kios untuk Titip Barang, Ambil Barang, kode akses, serta pilihan Finish atau Pickup.', off: [-110, -44] },
+  { k: 'board', name: 'Main Control Board', text: 'Mikrokontroler pusat. Mengumpulkan data sensor dan meneruskan perintah dari cloud ke kunci.', off: [-125, 6] },
+  { k: 'wiring', name: 'Wiring System', text: 'Jalur data (biru) dan daya (oranye) dari papan kontrol ke setiap kompartemen.', off: [34, -64] },
+  { k: 'psu', name: 'Power Supply', text: 'Mengubah listrik gedung menjadi daya untuk kunci, sensor, layar, dan papan kontrol.', off: [-115, 34] },
+  { k: 'cctv', name: 'CCTV', text: 'Memantau area loker untuk pemantauan jarak jauh, bersama log aktivitas.', off: [-90, -26] }
+];
+const anaList = $('#ana-list'), labels = $('#labels'), wiresSvg = $('#wires');
+anaList.innerHTML = PARTS.map((x, i) => `<li><button type="button" data-n="${i + 1}" aria-label="${x.name}" aria-pressed="false">${x.name}</button></li>`).join('');
+const anaItems = $$('#ana-list button');
+PARTS.forEach(x => { x.el = document.createElement('button'); x.el.type = 'button'; x.el.className = 'label'; x.el.textContent = x.name; labels.appendChild(x.el); });
+const svgEl = (tag, cls) => { const e = document.createElementNS('http://www.w3.org/2000/svg', tag); if (cls) e.setAttribute('class', cls); wiresSvg.appendChild(e); return e; };
+const links = {};
+['scanner', 'screenG', 'cctv', 'lock', 'sensor', 'load'].forEach(k => links['d' + k] = svgEl('path', 'data'));
+['board', 'lock', 'screenG', 'scanner'].forEach(k => links['p' + k] = svgEl('path', 'power'));
+PARTS.forEach(x => { x.origin = svgEl('path', 'origin'); x.lead = svgEl('path', 'lead'); x.dot = svgEl('circle'); x.dot.setAttribute('r', 3.5); });
+const D10 = doors[9], D4 = doors[3], D16 = doors[15];
+const ORIGIN = {
+  lock: [D10.cx + D10.lw / 2 - .05, D10.cy - .02, FRONT - .05], sensor: [D4.cx + D4.lw / 2 - .05, D4.cy + .15, FRONT - .05], load: [D16.cx, D16.cy - D16.h / 2 + .03, -.03],
+  scanner: [SCAN_POS[0], SCAN_POS[1], FRONT + .022], screenG: [0, 1.56, FRONT + .022], board: [0, .66, -.12], wiring: [KIOSK_W / 2 + .6, ROW_Y[2] + .06, -.2], psu: [0, .27, -.08], cctv: [0, 2.275, FRONT + .016]
+};
+const EXPLODE = { lock: [.62, .05, .95], sensor: [.7, .3, .75], load: [.85, -.22, 1.0], scanner: [.38, -.12, 1.2], screenG: [-.18, .12, .9], board: [-.2, .05, 1.2], wiring: [0, 0, 0], psu: [-.22, -.02, 1.05], cctv: [0, .42, .6] };
+let anaState = { k: 0, active: -1, pos: {} };
+const anaExplode = p => ease(ramp(.38, .5, p)) * (1 - ease(ramp(.86, .95, p)));
+const anaActive = p => p < .505 || p > .86 ? -1 : Math.min(8, Math.floor((p - .505) / (.355 / 9)));
+const anaScene = {
+  cam(p) {
+    const r = rects([.02, .11, .69, .84], [.02, .09, .96, .53]);
+    const front = C([0, 1.2, .25], 4.3, 2.6, 0, .03, r), inside = C([.7, 1.5, .0], 1.15, .95, -.28, .07, r), wide = C([.2, 1.38, .45], rects(4.3, 3.7), 3.2, -.6, .18, r);
+    let s = mixCam(front, inside, ease(ramp(.25, .37, p))); s = mixCam(s, wide, ease(ramp(.38, .49, p)));
+    const i = anaActive(p);
+    if (i >= 0) {
+      const x = PARTS[i], pos = add(ORIGIN[x.k], EXPLODE[x.k]);
+      const v = (p - .505) / (.355 / 9) - i, focus = smooth(0, .5, v);
+      const prev = i > 0 ? add(ORIGIN[PARTS[i - 1].k], EXPLODE[PARTS[i - 1].k]) : wide.t;
+      const to = mix3(prev, pos, focus), mk = mobile ? .7 : .16;
+      s = C(mix3(wide.t, to, mk), mobile ? 2.8 : 4.1, mobile ? 2.6 : 3.15, wide.yaw + to[0] * .1, wide.pitch, r);
+    }
+    return mixCam(s, front, ease(ramp(.87, .98, p)));
+  },
+  bg: () => ['#151c2e', '#05060b', 'dark'],
+  apply(p) {
+    const k = anaExplode(p), x = ease(ramp(.35, .45, p)) * (1 - ease(ramp(.86, .95, p)));
+    doors.forEach((d, i) => {
+      const a = .06 + i * .0065; setDoor(d, ramp(a, a + .07, p) * (1 - ramp(.9 + i * .0016, .94 + i * .0016, p)));
+      d.carrier.alpha = 1 - x * .96; d.carrier.p = [d.slot[0], d.slot[1], d.slot[2] + x * .35];
+    });
+    W3.kd.r = [0, -ease(ramp(.2, .3, p) * (1 - ramp(.91, .97, p))) * 1.8, 0]; W3.kd.alpha = 1 - x * .96;
+    W3.cabinet.ghost = x; W3.shell.ghost = x; W3.logo.alpha = 1 - .8 * x; W3.slotG.alpha = 1 - x; W3.ground.alpha = 1 - x * .6;
+    const active = anaActive(p), pos = {};
+    for (const part of PARTS) pos[part.k] = add(ORIGIN[part.k], mulS(EXPLODE[part.k], k));
+    const bob = (i) => reduced ? 0 : Math.sin(time * 1.6 + i * 1.7) * .012 * k;
+    PARTS.forEach((part, i) => { if (part.k !== 'wiring') pos[part.k][1] += bob(i); });
+    W3.screenG.p = pos.screenG; W3.scanner.p = pos.scanner; W3.board.p = pos.board; W3.psu.p = pos.psu; W3.cctv.p = pos.cctv;
+    W3.slotG.p = [-.1, SCAN_POS[1], FRONT + .02 + k * .4];
+    for (const [key, node, s0, s1] of [['lock', hero.lock, .5, 1.6], ['sensor', hero.sensor, .5, 1.7], ['load', hero.load, .8, 1.15]]) {
+      if (x > .02) { node.visible = true; node.alpha = x; node.p = pos[key]; node.s = lerp(s0, s1, k); node.r = [key === 'load' ? .12 * k : 0, key === 'load' ? 0 : -.25 * k, 0]; }
+    }
+    hero.gears.forEach((g, i) => g.r = [0, 0, time * (i % 2 ? -1.1 : .8)]);
+    hero.bolt.p[0] = .105 + .022 * (reduced ? 1 : Math.sin(time * 2.2));
+    if (active >= 0) {
+      const key = PARTS[active].k, node = key === 'wiring' ? W3.wiring : hero[key] || W3[key], g = .09 + .07 * Math.sin(time * 5);
+      setGlow(node, [g * 1.4, g, g * .35]);
+    }
+    doors.forEach(d => d.force = x > .01);
+    W3.setScreen(p > .3 && p < .9 ? 'msg|Mode servis|Pemeriksaan komponen' : 'home', false);
+    anaState = { k, active, pos, p };
+    const show = active >= 0 ? active : p < .37 ? -2 : -1;
+    anaItems.forEach((b, i) => b.setAttribute('aria-pressed', i === active));
+    setText($('#ana-info strong'), show >= 0 ? PARTS[show].name : show === -2 ? 'Semua pintu terbuka' : p > .86 ? 'Menyatu kembali' : 'Sembilan komponen');
+    setText($('#ana-info p'), show >= 0 ? PARTS[show].text : show === -2 ? 'Geser ke bawah untuk melanjutkan.' : p > .86 ? 'Setiap komponen kembali ke posisi aslinya.' : 'Tiap komponen melayang di depan posisi aslinya.');
+  },
+  after() {
+    const { k, active, pos } = anaState, show = k > .25;
+    const path = (e, a, b, bend) => { const A = cam.project(a), B = cam.project(b), mx = (A[0] + B[0]) / 2; e.setAttribute('d', bend ? `M${A[0]},${A[1]}L${mx},${A[1]}L${mx},${B[1]}L${B[0]},${B[1]}` : `M${A[0]},${A[1]}L${B[0]},${B[1]}`); };
+    wiresSvg.style.opacity = show ? clamp((k - .25) * 1.6) * +$('#ov-anatomy').style.opacity : 0;
+    for (const key in links) { const to = key.slice(1); path(links[key], pos[key[0] === 'd' ? 'board' : 'psu'], pos[to], true); }
+    PARTS.forEach((part, i) => {
+      const q = cam.project(pos[part.k]), on = i === active;
+      const off = mobile ? [part.off[0] * .35, part.off[1] < 0 ? -48 : 52] : part.off;
+      const el = part.el, w = el.offsetWidth, h = el.offsetHeight;
+      const lx = clamp(q[0] + off[0] - w / 2, 8, W * (mobile ? 1 : .7) - w - 8), ly = clamp(q[1] + off[1] - h / 2, 62, H - h - 8);
+      const visible = show && (mobile ? on : true);
+      el.style.opacity = visible ? 1 : 0; el.style.visibility = visible ? '' : 'hidden'; el.style.transform = `translate(${lx}px,${ly}px)`; el.classList.toggle('on', on);
+      path(part.origin, ORIGIN[part.k], pos[part.k]);
+      part.lead.setAttribute('d', visible ? `M${q[0]},${q[1]}L${clamp(q[0], lx + 8, lx + w - 8)},${ly + (q[1] > ly ? h : 0)}` : '');
+      part.dot.setAttribute('cx', q[0]); part.dot.setAttribute('cy', q[1]); part.dot.style.opacity = visible ? 1 : 0;
+    });
+  }
+};
+
+/* Click or tap a component: jump to its place in the scroll story, so both inputs share one state */
+function showPart(i) {
+  const el = tracks.anatomy, now = (scrollY - el.offsetTop) / el.offsetHeight;
+  const y = Math.ceil(el.offsetTop + el.offsetHeight * (.505 + (i + .75) * (.355 / 9)));
+  const open = now > .49 && now < .87; /* already taken apart: switch at once and let the camera glide */
+  scrollTo({ top: y, behavior: open || reduced ? 'instant' : 'smooth' });
+  if (open) sy = y;
+}
+anaItems.forEach((b, i) => b.addEventListener('click', () => showPart(i)));
+PARTS.forEach((x, i) => x.el.addEventListener('click', () => showPart(i)));
+
+/* ---------- 5 + 6. time-lapse and status ---------- */
+const PHASES = [
+  [0, 'Kosong dan siap digunakan', 'Pintu tertutup dan terkunci, kompartemen kosong.', 540, 540],
+  [.11, 'Pelanggan memesan', 'Pembayaran masuk. Kuota Medium berkurang satu, nomor loker belum ditetapkan.', 545, 575],
+  [.23, 'QR dipindai', 'Pelanggan tiba. Sistem menetapkan Locker 07.', 580, 580],
+  [.34, 'Pintu kompartemen terbuka', 'Electronic lock melepas kunci, pintu berputar pada engselnya.', 580, 580],
+  [.45, 'Barang disimpan', 'Load cell mendeteksi berat barang.', 581, 581],
+  [.57, 'Tertutup dan terkunci', 'Setelah terkunci, status menjadi Occupied dan sewa 3 jam mulai dihitung.', 582, 582],
+  [.68, 'Pengingat sebelum habis', 'Notifikasi dikirim 30 dan 10 menit sebelum sewa berakhir, dengan tombol Tambah sewa.', 582, 752],
+  [.76, 'Ambil barang: Finish', 'QR yang sama dipindai. Waktu sewa berhenti, pelanggan memilih Finish.', 755, 756],
+  [.915, 'Masa penitipan selesai', 'Load cell kosong dan pintu terkunci kembali.', 756, 756],
+  [.955, 'Siap dipakai lagi', 'Locker 07 kembali masuk kuota tersedia.', 757, 757]
+];
+const ticks = $('#ticks'); ticks.innerHTML = '<i></i>'.repeat(PHASES.length);
+const clockStr = m => `${String(Math.floor(m / 60)).padStart(2, '0')}.${String(Math.floor(m % 60)).padStart(2, '0')}`;
+const statusRows = $$('#status li');
+const timeScene = {
+  cam(p) {
+    const r = rects([.28, .09, .7, .66], [.02, .2, .96, .46], [.3, .14, .68, .56]);
+    const full = C([0, 1.2, .25], 4.4, 2.55, .28, .1, r), scan = C([-.82, 1.4, .35], 2.7, 1.9, .55, .12, r), near = C([-1.58, 1.58, .35], 1.7, 1.35, .56, .14, r), late2 = C([0, 1.2, .25], 4.4, 2.55, -.4, .14, r);
+    let s = mixCam(full, scan, ease(ramp(.2, .27, p))); s = mixCam(s, near, ease(ramp(.36, .44, p))); s = mixCam(s, late2, ease(ramp(.63, .7, p)));
+    s = mixCam(s, scan, ease(ramp(.74, .78, p))); s = mixCam(s, near, ease(ramp(.8, .84, p))); return mixCam(s, full, ease(ramp(.92, .98, p)));
+  },
+  bg(p) {
+    const stops = [[0, '#fff3d2', '#e9c987'], [.4, '#fffaf0', '#e2d3bd'], [.64, '#f4d9a6', '#c98d52'], [.72, '#7a2336', '#240a18'], [1, '#52101f', '#140409']];
+    let i = 0; while (i < stops.length - 2 && p > stops[i + 1][0]) i++;
+    const a = stops[i], b = stops[i + 1], k = ramp(a[0], b[0], p);
+    const hx = c => '#' + c.map(v => Math.round(v * 255).toString(16).padStart(2, '0')).join('');
+    return [hx(mix3(hexRGB(a[1]), hexRGB(b[1]), k)), hx(mix3(hexRGB(a[2]), hexRGB(b[2]), k)), p < .675 ? 'light' : 'dark'];
+  },
+  apply(p) {
+    let i = PHASES.length - 1; while (p < PHASES[i][0]) i--;
+    const ph = PHASES[i], next = i < PHASES.length - 1 ? PHASES[i + 1][0] : 1, f = ramp(ph[0], next - .015, p), min = Math.round(lerp(ph[3], ph[4], f));
+    const u = p < .7 ? ramp(.345, .42, p) * (1 - ramp(.575, .635, p)) : ramp(.805, .84, p) * (1 - ramp(.875, .912, p));
+    setDoor(D7, u);
+    const stored = p > .455 && p < .845;
+    if (p > .455 && p < .64) putItem(D7, ramp(.46, .555, p), smooth(.455, .475, p));
+    else if (p >= .64 && p < .835) putItem(D7, 1);
+    else if (p >= .835 && p < .88) putItem(D7, 1 - ramp(.835, .872, p), 1 - smooth(.862, .878, p));
+    if (p > .24 && p < .36) scanFx(ramp(.235, .295, p), smooth(.29, .31, p) * (1 - smooth(.335, .35, p)), 1 - smooth(.335, .355, p));
+    if (p > .76 && p < .815) scanFx(ramp(.76, .785, p), smooth(.782, .79, p) * (1 - smooth(.802, .812, p)), 1 - smooth(.8, .814, p));
+    const status = p < .11 ? 'available' : (u > 0 && p < .7) || p < .635 ? 'reserved' : p < .912 ? 'occupied' : p < .955 ? 'completed' : 'available';
+    const counts = { available: status === 'available' ? 15 : 14, reserved: status === 'reserved' ? 1 : 0, occupied: status === 'occupied' ? 10 : 9, completed: status === 'completed' ? 1 : 0 };
+    statusRows.forEach(li => { li.classList.toggle('on', li.dataset.s === status); setText(li.lastElementChild, String(counts[li.dataset.s])); });
+    setText($('#quota'), `Medium ${status === 'available' ? 11 : 10} tersedia, Large 4 tersedia`);
+    const beat = .62 + .3 * Math.sin(time * 5);
+    if (status === 'reserved' && p < .295) doors.filter(d => d.size === 'M' && !OCCUPIED.has(d.i)).forEach(d => mark(d, 'reserved', .3 + .3 * Math.sin(time * 4)));
+    else mark(D7, status, status === 'available' ? .8 : beat);
+    const inside = stored ? 1 : 0, closed = u <= .01 ? 1 : 0, locked = u <= .03;
+    setText($('#tl-lock'), locked ? 'Terkunci (1)' : 'Terbuka (0)'); $('#tl-lock').className = locked ? '' : 'warm';
+    setText($('#tl-door'), closed ? 'Tertutup (1)' : 'Terbuka (0)'); $('#tl-door').className = closed ? '' : 'warm';
+    setText($('#tl-load'), inside ? 'Terisi (1)' : 'Kosong (0)'); $('#tl-load').className = inside ? 'cool' : '';
+    $('#lockfig').classList.toggle('open', !locked);
+    setText($('#clock'), clockStr(min)); setText($('#sc-title'), ph[1]); setText($('#sc-desc'), ph[2]);
+    const END = 762;
+    setText($('#timer'), p < .11 ? 'Belum ada sewa' : p < .635 ? (p < .23 ? 'Jam booking 09.30' : 'Sewa belum dihitung') : p < .78 ? `Sisa ${Math.floor((END - min) / 60)} j ${(END - min) % 60} mnt, selesai ${clockStr(END)}` : 'Waktu sewa berhenti');
+    [...ticks.children].forEach((t, j) => t.classList.toggle('on', j <= i));
+    W3.setScreen(p < .11 ? 'home' : p < .23 ? 'msg|1 pesanan baru|Medium, 3 jam' : p < .29 ? 'scan' : p < .5 ? 'ok|Locker 07|Masukkan barang' : p < .635 ? 'msg|Locker 07|Tutup pintu loker' : p < .76 ? `lock|Locker 07|Selesai ${clockStr(END)}` : p < .782 ? 'scan' : p < .805 ? 'choose|Locker 07' : p < .912 ? 'msg|Silakan ambil|barang di Locker 07' : p < .955 ? 'done|Selesai|Terima kasih' : 'home');
+  }
+};
+
+/* ---------- 7. interactive picker ---------- */
+const pick = { hover: -1, sel: -1, open: false, k: 0, u: 0, last: -1 };
+const sel = $('#pick-sel'), tip = $('#tip'), detail = $('#detail');
+doors.forEach(d => sel.add(new Option(`Locker ${d.num} (${d.size}, ${OCCUPIED.has(d.i) ? 'terisi' : 'tersedia'})`, d.i)));
+function select(i) {
+  if (i === pick.sel) return;
+  if (i >= 0) { if (pick.sel >= 0) pick.u = 0; pick.sel = pick.last = i; pick.open = !OCCUPIED.has(i); pick.k = pick.u = 0; tip.hidden = true; }
+  else { pick.sel = -1; pick.open = false; }
+  detail.hidden = i < 0; sel.value = i < 0 ? '' : i;
+  $('.pick-head').style.visibility = i >= 0 ? 'hidden' : '';
+  if (i < 0) return;
+  const d = doors[i], busy = OCCUPIED.has(i);
+  setText($('#dt-name'), `Locker ${d.num}`); setText($('#dt-size'), `${SIZE_NAME[d.size]}, ${SIZE_CM[d.size]}`);
+  setText($('#dt-state'), busy ? 'Occupied: sedang dipakai' : 'Available: tersedia'); $('#dt-state').className = 'state ' + (busy ? 'busy' : 'free');
+  setText($('#dt-note'), busy ? 'Pintu tetap terkunci. Tampilan tembus pandang ini hanya untuk demo.' : 'Di dalam: alas load cell, lampu interior, dan kunci elektronik di sisi dalam pintu. Saat memesan, nomor loker ditetapkan ketika kamu scan QR.');
+  $('#dt-door').hidden = busy;
+}
+sel.addEventListener('change', () => select(sel.value === '' ? -1 : +sel.value));
+$('#dt-back').addEventListener('click', () => select(-1));
+$('#dt-door').addEventListener('click', () => pick.open = !pick.open);
+addEventListener('keydown', e => { if (e.key === 'Escape') select(-1); });
+function doorAt(px, py) { /* invisible hit area on every compartment */
+  if (!cam) return -1;
+  const q = cam.onPlane(px, py, FRONT);
+  const d = doors.find(d => Math.abs(q[0] - d.cx) < d.w / 2 && Math.abs(q[1] - d.cy) < d.h / 2);
+  return d ? d.i : -1;
+}
+let down = null;
+addEventListener('pointermove', e => {
+  if (e.pointerType === 'mouse') { mouse.x = e.clientX / W * 2 - 1; mouse.y = e.clientY / H * 2 - 1; }
+  if (active !== 'pick' || e.pointerType !== 'mouse') return;
+  pick.hover = e.target === canvas ? doorAt(e.clientX, e.clientY) : -1;
+  canvas.style.cursor = pick.hover >= 0 ? 'pointer' : '';
+  tip.hidden = pick.hover < 0 || pick.hover === pick.sel;
+  if (!tip.hidden) {
+    const d = doors[pick.hover], html = `<strong>Locker ${d.num}</strong>${SIZE_NAME[d.size]}, ${SIZE_CM[d.size]}<br>${OCCUPIED.has(d.i) ? '● Terisi (Occupied)' : '● Tersedia (Available)'}`;
+    if (tip.dataset.n !== d.num) { tip.innerHTML = html; tip.dataset.n = d.num; }
+    tip.style.transform = `translate(${Math.min(e.clientX + 16, W - tip.offsetWidth - 8)}px,${Math.min(e.clientY + 16, H - tip.offsetHeight - 8)}px)`;
+  }
+});
+canvas.addEventListener('pointerdown', e => down = [e.clientX, e.clientY]);
+canvas.addEventListener('pointerup', e => {
+  if (active !== 'pick' || !down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 9) return;
+  const i = doorAt(e.clientX, e.clientY); if (i >= 0) select(i);
+});
+const pickScene = {
+  cam() {
+    if (pick.sel < 0) return C([0, 1.2, .25], 4.35, 2.5, 0, .05, rects([.04, .25, .92, .7], [.02, .27, .96, .5], [.04, .36, .92, .62]));
+    const d = doors[pick.sel];
+    return C([d.cx - .06, d.cy, FRONT - .05], d.size === 'L' ? 1.15 : 1.0, d.size === 'L' ? 1.2 : .78, .34, .13, rects([.08, .16, .52, .72], [.02, .09, .96, .45]));
+  },
+  bg: () => ['#4a0a18', '#13050a', 'dark'],
+  apply(p, dt) {
+    if (pick.sel >= 0) pick.k = Math.min(1, pick.k + dt * 1.3); else pick.k = Math.max(0, pick.k - dt * 1.6);
+    const target = pick.open && pick.sel >= 0 && pick.k > .35 ? 1 : 0;
+    pick.u = reduced ? target : clamp(pick.u + Math.sign(target - pick.u) * Math.min(Math.abs(target - pick.u), dt / 1.25));
+    for (const d of doors) if (OCCUPIED.has(d.i) && pick.sel < 0) mark(d, 'occupied', .8);
+    if (pick.sel < 0) for (const d of doors) if (!OCCUPIED.has(d.i)) mark(d, 'available', .75);
+    if (pick.hover >= 0 && pick.hover !== pick.sel) { const d = doors[pick.hover]; mark(d, OCCUPIED.has(d.i) ? 'occupied' : 'available', 1); setGlow(d.panel, [.13, .1, .05]); }
+    if (pick.last >= 0 && (pick.sel >= 0 || pick.u > 0)) {
+      const d = doors[pick.sel >= 0 ? pick.sel : pick.last];
+      setDoor(d, pick.u);
+      if (OCCUPIED.has(d.i)) { const x = ease(pick.k); d.carrier.ghost = x * .92; d.force = true; putItem(d, 1); }
+      setText($('#dt-angle'), doorAngle(pick.u) + '°'); setText($('#dt-lock'), pick.u > .04 ? 'Terbuka' : 'Terkunci');
+      $('#dt-lock').className = pick.u > .04 ? 'warm' : '';
+      setText($('#dt-door'), pick.open ? 'Tutup pintu' : 'Buka pintu');
+      d.force = true;
+    }
+    W3.setScreen(pick.sel >= 0 ? `msg|Locker ${doors[pick.sel].num}|${OCCUPIED.has(pick.sel) ? 'Sedang dipakai' : 'Tersedia'}` : 'home');
+  }
+};
+
+/* ---------- main loop ---------- */
+const SCENES = [['hero', heroScene], ['scan', scanScene], ['flow', flowScene], ['anatomy', anaScene], ['time', timeScene], ['pick', pickScene]];
+const OV = Object.fromEntries(SCENES.map(([k]) => [k, $('#ov-' + k)]));
+const navBtns = $$('nav button'), bar = $('#bar span'), bg = $('#bg'), tarif = $('#tarif');
+let active = '', sy = scrollY, last = performance.now(), bgKey = '';
+const hexMix = (a, b, k) => { const c = mix3(hexRGB(a), hexRGB(b), k); return `rgb(${c.map(v => Math.round(v * 255)).join(',')})`; };
+function frame(now) {
+  requestAnimationFrame(frame);
+  const dt = Math.min(.1, (now - last) / 1000); last = now; time = reduced ? 0 : time + dt;
+  sy = reduced || Math.abs(scrollY - sy) > H * 3 ? scrollY : lerp(sy, scrollY, 1 - Math.exp(-dt * 10));
+  if (Math.abs(scrollY - sy) < .3) sy = scrollY;
+  const total = document.documentElement.scrollHeight - innerHeight; bar.style.transform = `scaleX(${clamp(scrollY / total)})`;
+  const tTop = tarif.getBoundingClientRect().top;
+  const solid = tTop < 70; if (solid !== document.body.hasAttribute('data-solid')) document.body.toggleAttribute('data-solid', solid);
+  let idx = 0; for (let i = 0; i < SCENES.length; i++) if (sy >= tracks[SCENES[i][0]].offsetTop - 1) idx = i;
+  const [key, scene] = SCENES[idx], el = tracks[key], p = clamp((sy - el.offsetTop) / el.offsetHeight);
+  const navKey = tTop < H * .5 ? 'tarif' : key;
+  navBtns.forEach(b => b.setAttribute('aria-current', b.dataset.go === navKey));
+  if (active !== key) {
+    if (active === 'pick') { select(-1); pick.hover = -1; pick.u = 0; pick.last = -1; tip.hidden = true; canvas.style.cursor = ''; }
+    active = key; for (const k in OV) OV[k].hidden = k !== key; wiresSvg.style.opacity = 0;
+  }
+  topBar.classList.toggle('quiet', key === 'hero' && p < .56);
+  if (key !== 'hero') logoDoor.reset();
+  if (tTop <= 0) return; /* the tariff sheet covers the stage */
+  const fadeIn = idx === 0 ? 1 : smooth(.008, .06, p), fadeOut = key === 'pick' ? 1 : 1 - (idx === 0 ? smooth(.975, 1, p) : smooth(.955, .995, p));
+  OV[key].style.opacity = fadeIn * fadeOut;
+  let spec = scene.cam(p), col = scene.bg(p);
+  if (idx > 0 && p < .08) {
+    const prev = SCENES[idx - 1][1], k = ease(ramp(0, .08, p)), pc = prev.bg(1);
+    spec = mixCam(prev.cam(1), spec, k);
+    col = [hexMix(pc[0], col[0], k), hexMix(pc[1], col[1], k), k < .5 ? pc[2] : col[2]];
+  }
+  const ck = col.join(); if (ck !== bgKey) { bgKey = ck; bg.style.setProperty('--b1', col[0]); bg.style.setProperty('--b2', col[1]); document.body.dataset.tone = col[2]; }
+  mouse.sx = lerp(mouse.sx, mouse.x, .05); mouse.sy = lerp(mouse.sy, mouse.y, .05);
+  const par = reduced ? 0 : key === 'hero' ? smooth(.85, 1, p) : key === 'pick' && pick.sel < 0 ? .5 : 1;
+  spec = C(spec.t, spec.w, spec.h, spec.yaw + mouse.sx * .06 * par, spec.pitch - mouse.sy * .03 * par, spec.rect);
+  camNow = !camNow || reduced || (key === 'hero' && p < .8) ? spec : mixCam(camNow, spec, 1 - Math.exp(-dt * 7));
+  cam = makeCamera(camNow);
+  reset();
+  scene.apply(p, dt);
+  if (scene.after) scene.after(p);
+  /* only draw inner parts when they can be seen */
+  let anyOpen = false;
+  for (const d of doors) { const v = d.u > .001 || d.force; d.back.visible = v; d.interior.visible = v; d.ledStrip.visible = d.u > .25; if (d.u > .001 || d.force) anyOpen = true; }
+  const service = Math.abs(W3.kd.r[1]) > .001 || W3.shell.ghost > .01;
+  W3.board.visible = W3.psu.visible = service; W3.wiring.visible = (anyOpen && key !== 'hero') || service;
+  R.render(W3.root, cam, W3.ground);
+}
+requestAnimationFrame(frame);
+window.__lockngo = { select, tracks, logoDoor, get state() { return { active, pick }; }, doorPoint(i) { return cam.project([doors[i].cx, doors[i].cy, FRONT]); } };
+}
+const fontReady = document.fonts ? Promise.all(['500 40px Outfit', '700 40px Outfit'].map(f => document.fonts.load(f))) : Promise.resolve();
+let started = false; const start = () => { if (!started) { started = true; boot(); } };
+fontReady.then(start, start); setTimeout(start, 1500);
+})();
+</script>
+</body>
+</html>
